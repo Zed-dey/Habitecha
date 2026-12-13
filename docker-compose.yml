@@ -23,7 +23,7 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      - "${APP_PORT:-3000}:3000"
 
   # HTTPS with automatic certificates. Set DOMAIN in .env and point DNS at the VM,
   # or remove this service and use a Cloudflare Tunnel to app:3000 instead.

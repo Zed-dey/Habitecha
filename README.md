@@ -18,7 +18,7 @@ cp .env.example .env      # then set JWT_SECRET (openssl rand -hex 32) and POSTG
 docker compose up -d --build
 ```
 
-The app is on port 3000. For HTTPS, either:
+The app is on port 3000 (set `APP_PORT` in `.env` if that port is taken). For HTTPS, either:
 
 - set `DOMAIN` in `.env`, point DNS at the VM and run `docker compose --profile https up -d` (Caddy gets certificates automatically), or
 - run a Cloudflare Tunnel to `http://<vm>:3000`.
