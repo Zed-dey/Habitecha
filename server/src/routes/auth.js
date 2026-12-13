@@ -1,0 +1,56 @@
+import bcrypt from 'bcryptjs';
+import { one } from '../db.js';
+
+const PUBLIC_USER = 'id, email, name, color, step_goal, water_goal_ml, focus_minutes, break_minutes, created_at';
+const PALETTE = ['#7c5cff', '#ff6b9d', '#22c55e', '#f59e0b', '#06b6d4', '#ef4444', '#8b5cf6', '#14b8a6'];
+
+export default async function authRoutes(app) {
+  const sign = (user) => app.jwt.sign({ id: user.id, email: user.email }, { expiresIn: '30d' });
+
+  app.post('/api/auth/register', async (req, reply) => {
+    const { email, password, name } = req.body || {};
+    if (!email || !password || !name) return reply.code(400).send({ error: 'Name, email and password are required' });
+    if (String(password).length < 8) return reply.code(400).send({ error: 'Password must be at least 8 characters' });
+    const exists = await one('SELECT 1 FROM users WHERE lower(email) = lower($1)', [email]);
+    if (exists) return reply.code(409).send({ error: 'An account with that email already exists' });
+    const hash = await bcrypt.hash(password, 10);
+    const color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+    const user = await one(
+      `INSERT INTO users (email, name, password_hash, color) VALUES (lower($1), $2, $3, $4) RETURNING ${PUBLIC_USER}`,
+      [email.trim(), name.trim(), hash, color],
+    );
+    return { token: sign(user), user };
+  });
+
+  app.post('/api/auth/login', async (req, reply) => {
+    const { email, password } = req.body || {};
+    const row = await one('SELECT * FROM users WHERE lower(email) = lower($1)', [email || '']);
+    if (!row || !(await bcrypt.compare(password || '', row.password_hash))) {
+      return reply.code(401).send({ error: 'Wrong email or password' });
+    }
+    const user = await one(`SELECT ${PUBLIC_USER} FROM users WHERE id = $1`, [row.id]);
+    return { token: sign(user), user };
+  });
+
+  app.get('/api/me', { preHandler: app.auth }, async (req, reply) => {
+    const user = await one(`SELECT ${PUBLIC_USER} FROM users WHERE id = $1`, [req.user.id]);
+    if (!user) return reply.code(401).send({ error: 'Account not found' });
+    return user;
+  });
+
+  app.patch('/api/me', { preHandler: app.auth }, async (req) => {
+    const allowed = ['name', 'color', 'step_goal', 'water_goal_ml', 'focus_minutes', 'break_minutes'];
+    const data = Object.fromEntries(Object.entries(req.body || {}).filter(([k]) => allowed.includes(k)));
+    if (req.body?.password) {
+      if (String(req.body.password).length < 8) {
+        const e = new Error('Password must be at least 8 characters');
+        e.statusCode = 400;
+        throw e;
+      }
+      data.password_hash = await bcrypt.hash(req.body.password, 10);
+    }
+    if (!Object.keys(data).length) return one(`SELECT ${PUBLIC_USER} FROM users WHERE id = $1`, [req.user.id]);
+    const sets = Object.keys(data).map((k, i) => `${k} = $${i + 2}`);
+    return one(`UPDATE users SET ${sets.join(', ')} WHERE id = $1 RETURNING ${PUBLIC_USER}`, [req.user.id, ...Object.values(data)]);
+  });
+}

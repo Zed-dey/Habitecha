@@ -1,0 +1,286 @@
+import { crud } from '../crud.js';
+import { q, one, many } from '../db.js';
+import { changed } from '../realtime.js';
+import { addDays, today, tzOffset, localDay, ISO_DAY, httpError } from '../util.js';
+
+export default async function coreRoutes(app) {
+  const origin = (req) => req.headers['x-client-id'];
+
+  crud(app, {
+    path: 'goals',
+    table: 'goals',
+    fields: ['title', 'description', 'horizon', 'target_date', 'color'],
+    required: ['title'],
+    order: 'created_at ASC',
+  });
+
+  crud(app, {
+    path: 'tasks',
+    table: 'tasks',
+    fields: ['title', 'notes', 'due_date', 'due_time', 'estimate_min', 'goal_id', 'priority', 'done', 'top3_date'],
+    required: ['title'],
+    refs: { goal_id: 'goals' },
+    order: 'done ASC, due_date ASC NULLS LAST, priority DESC, created_at DESC',
+    transform: (d) => {
+      if (d.done === true) d.done_at = new Date().toISOString();
+      if (d.done === false) d.done_at = null;
+      return d;
+    },
+  });
+
+  crud(app, {
+    path: 'events',
+    table: 'events',
+    fields: ['title', 'notes', 'start_at', 'end_at', 'kind', 'task_id', 'is_private'],
+    required: ['title', 'start_at', 'end_at'],
+    refs: { task_id: 'tasks' },
+    range: 'start_at',
+    order: 'start_at ASC',
+    groups: true,
+  });
+
+  crud(app, {
+    path: 'habits',
+    table: 'habits',
+    fields: ['title', 'icon', 'color', 'goal_id', 'archived'],
+    required: ['title'],
+    refs: { goal_id: 'goals' },
+    order: 'created_at ASC',
+  });
+
+  crud(app, {
+    path: 'workouts',
+    table: 'workouts',
+    fields: ['day', 'type', 'duration_min', 'distance_km', 'calories', 'notes'],
+    required: ['day', 'type'],
+    range: 'day',
+    order: 'day DESC, created_at DESC',
+    groups: true,
+  });
+
+  crud(app, {
+    path: 'water',
+    table: 'water',
+    fields: ['day', 'ml'],
+    required: ['day', 'ml'],
+    range: 'day',
+    order: 'created_at ASC',
+  });
+
+  crud(app, {
+    path: 'journal',
+    table: 'journal',
+    fields: ['day', 'body'],
+    required: ['day', 'body'],
+    range: 'day',
+    order: 'day DESC, created_at DESC',
+  });
+
+  // ---------- Habit check-offs ----------
+  app.get('/api/habit-checks', { preHandler: app.auth }, async (req) => {
+    const from = req.query.from || addDays(today(req), -120);
+    return many(
+      `SELECT hc.habit_id, hc.day FROM habit_checks hc JOIN habits h ON h.id = hc.habit_id
+       WHERE h.user_id = $1 AND hc.day >= $2 ORDER BY hc.day`,
+      [req.user.id, from],
+    );
+  });
+
+  app.post('/api/habits/:id/toggle', { preHandler: app.auth }, async (req) => {
+    const day = req.body?.day;
+    if (!ISO_DAY.test(day || '')) throw httpError(400, 'day is required');
+    const habit = await one('SELECT id FROM habits WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
+    if (!habit) throw httpError(404, 'Not found');
+    const del = await q('DELETE FROM habit_checks WHERE habit_id = $1 AND day = $2', [habit.id, day]);
+    let checked = false;
+    if (!del.rowCount) {
+      await q('INSERT INTO habit_checks (habit_id, day) VALUES ($1, $2)', [habit.id, day]);
+      checked = true;
+    }
+    changed(req.user.id, 'habit_checks', { origin: origin(req) });
+    return { checked };
+  });
+
+  // ---------- Steps ----------
+  app.get('/api/steps', { preHandler: app.auth }, async (req) => {
+    const from = req.query.from || addDays(today(req), -60);
+    return many('SELECT day, steps, source FROM steps WHERE user_id = $1 AND day >= $2 ORDER BY day', [req.user.id, from]);
+  });
+
+  app.put('/api/steps/:day', { preHandler: app.auth }, async (req) => {
+    const { day } = req.params;
+    const steps = Math.max(0, Math.round(Number(req.body?.steps)));
+    if (!ISO_DAY.test(day) || !Number.isFinite(steps)) throw httpError(400, 'day and steps are required');
+    const row = await one(
+      `INSERT INTO steps (user_id, day, steps, source) VALUES ($1, $2, $3, 'manual')
+       ON CONFLICT (user_id, day) DO UPDATE SET steps = EXCLUDED.steps, source = 'manual', updated_at = now()
+       RETURNING day, steps, source`,
+      [req.user.id, day, steps],
+    );
+    changed(req.user.id, 'steps', { origin: origin(req) });
+    return row;
+  });
+
+  // ---------- Focus sessions ----------
+  app.get('/api/focus', { preHandler: app.auth }, async (req) => {
+    const from = req.query.from || addDays(today(req), -30);
+    return many(
+      `SELECT f.*, t.title AS task_title, t.estimate_min,
+        (SELECT count(*) FROM distractions d WHERE d.session_id = f.id) AS distraction_count
+       FROM focus_sessions f LEFT JOIN tasks t ON t.id = f.task_id
+       WHERE f.user_id = $1 AND f.started_at >= $2::date - interval '1 day' ORDER BY f.started_at DESC`,
+      [req.user.id, from],
+    );
+  });
+
+  app.post('/api/focus/start', { preHandler: app.auth }, async (req) => {
+    const { task_id = null, planned_min = 25 } = req.body || {};
+    if (task_id) {
+      const ok = await one('SELECT 1 FROM tasks WHERE id = $1 AND user_id = $2', [task_id, req.user.id]);
+      if (!ok) throw httpError(400, 'Unknown task');
+    }
+    const row = await one(
+      `INSERT INTO focus_sessions (user_id, task_id, started_at, planned_min) VALUES ($1, $2, now(), $3) RETURNING *`,
+      [req.user.id, task_id, Math.max(1, Math.round(planned_min))],
+    );
+    changed(req.user.id, 'focus', { origin: origin(req) });
+    return row;
+  });
+
+  app.post('/api/focus/:id/finish', { preHandler: app.auth }, async (req) => {
+    const s = await one('SELECT * FROM focus_sessions WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
+    if (!s) throw httpError(404, 'Not found');
+    if (s.ended_at) return s;
+    const elapsed = Math.round((Date.now() - new Date(s.started_at).getTime()) / 60000);
+    const actual = Math.max(0, Math.min(Number(req.body?.actual_min ?? elapsed), 24 * 60));
+    const completed = Boolean(req.body?.completed);
+    let eventId = null;
+    if (actual >= 1) {
+      const task = s.task_id ? await one('SELECT title FROM tasks WHERE id = $1', [s.task_id]) : null;
+      const ev = await one(
+        `INSERT INTO events (user_id, title, start_at, end_at, kind, task_id)
+         VALUES ($1, $2, $3, $3::timestamptz + make_interval(mins => $4), 'focus', $5) RETURNING id`,
+        [req.user.id, `Focus${task ? `: ${task.title}` : ''}`, s.started_at, actual, s.task_id],
+      );
+      eventId = ev.id;
+    }
+    const row = await one(
+      `UPDATE focus_sessions SET ended_at = now(), actual_min = $2, completed = $3, event_id = $4 WHERE id = $1 RETURNING *`,
+      [s.id, actual, completed, eventId],
+    );
+    changed(req.user.id, 'focus', { origin: origin(req) });
+    changed(req.user.id, 'events', { groups: true, origin: origin(req) });
+    return row;
+  });
+
+  app.post('/api/focus/:id/distraction', { preHandler: app.auth }, async (req) => {
+    const note = String(req.body?.note || '').trim();
+    if (!note) throw httpError(400, 'note is required');
+    const s = await one('SELECT id FROM focus_sessions WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
+    if (!s) throw httpError(404, 'Not found');
+    const row = await one('INSERT INTO distractions (user_id, session_id, note) VALUES ($1, $2, $3) RETURNING *', [req.user.id, s.id, note]);
+    changed(req.user.id, 'focus', { origin: origin(req) });
+    return row;
+  });
+
+  app.get('/api/distractions', { preHandler: app.auth }, async (req) => {
+    const from = req.query.from || addDays(today(req), -30);
+    return many(`SELECT * FROM distractions WHERE user_id = $1 AND at >= $2::date ORDER BY at DESC LIMIT 500`, [req.user.id, from]);
+  });
+
+  // ---------- Daily planning ----------
+  app.get('/api/plan/:day', { preHandler: app.auth }, async (req) => {
+    const plan = await one('SELECT * FROM day_plans WHERE user_id = $1 AND day = $2', [req.user.id, req.params.day]);
+    return { planned: Boolean(plan), planned_at: plan?.planned_at ?? null };
+  });
+
+  app.post('/api/plan/:day', { preHandler: app.auth }, async (req) => {
+    const { day } = req.params;
+    if (!ISO_DAY.test(day)) throw httpError(400, 'Bad day');
+    const top3 = (req.body?.top3 || []).slice(0, 3);
+    await q('UPDATE tasks SET top3_date = NULL WHERE user_id = $1 AND top3_date = $2', [req.user.id, day]);
+    if (top3.length) {
+      await q('UPDATE tasks SET top3_date = $3 WHERE user_id = $1 AND id = ANY($2::uuid[])', [req.user.id, top3, day]);
+    }
+    await q(
+      `INSERT INTO day_plans (user_id, day) VALUES ($1, $2) ON CONFLICT (user_id, day) DO UPDATE SET planned_at = now()`,
+      [req.user.id, day],
+    );
+    changed(req.user.id, 'tasks', { origin: origin(req) });
+    return { ok: true };
+  });
+
+  // ---------- Reviews ----------
+  app.get('/api/reviews', { preHandler: app.auth }, async (req) => {
+    return many('SELECT * FROM reviews WHERE user_id = $1 ORDER BY day DESC, kind LIMIT 200', [req.user.id]);
+  });
+
+  app.put('/api/reviews', { preHandler: app.auth }, async (req) => {
+    const { kind, day, wins = null, slipped = null, notes = null, summary = null } = req.body || {};
+    if (!['evening', 'weekly'].includes(kind) || !ISO_DAY.test(day || '')) throw httpError(400, 'kind and day are required');
+    const row = await one(
+      `INSERT INTO reviews (user_id, kind, day, wins, slipped, notes, summary) VALUES ($1,$2,$3,$4,$5,$6,$7)
+       ON CONFLICT (user_id, kind, day) DO UPDATE SET wins = EXCLUDED.wins, slipped = EXCLUDED.slipped,
+         notes = EXCLUDED.notes, summary = COALESCE(EXCLUDED.summary, reviews.summary)
+       RETURNING *`,
+      [req.user.id, kind, day, wins, slipped, notes, summary],
+    );
+    changed(req.user.id, 'reviews', { origin: origin(req) });
+    return row;
+  });
+
+  /** Facts for the evening (one day) or weekly (7 days ending on `day`) review. */
+  app.get('/api/reviews/facts', { preHandler: app.auth }, async (req) => {
+    const kind = req.query.kind === 'weekly' ? 'weekly' : 'evening';
+    const to = ISO_DAY.test(req.query.day || '') ? req.query.day : today(req);
+    const from = kind === 'weekly' ? addDays(to, -6) : to;
+    return reviewFacts(req.user.id, from, to, tzOffset(req));
+  });
+}
+
+export async function reviewFacts(userId, from, to, offset = 0) {
+  const done = await many(
+    `SELECT id, title, estimate_min FROM tasks WHERE user_id = $1 AND done AND ${localDay('done_at', '$4')} BETWEEN $2 AND $3 ORDER BY done_at`,
+    [userId, from, to, offset],
+  );
+  const slipped = await many(
+    `SELECT id, title, due_date, top3_date FROM tasks WHERE user_id = $1 AND NOT done
+     AND ((due_date BETWEEN $2 AND $3) OR (top3_date BETWEEN $2 AND $3)) ORDER BY due_date NULLS LAST`,
+    [userId, from, to],
+  );
+  const focus = await one(
+    `SELECT COALESCE(sum(actual_min),0) AS minutes, count(*) AS sessions FROM focus_sessions
+     WHERE user_id = $1 AND ended_at IS NOT NULL AND ${localDay('started_at', '$4')} BETWEEN $2 AND $3`,
+    [userId, from, to, offset],
+  );
+  const steps = await one(
+    `SELECT COALESCE(round(avg(steps)),0) AS avg, COALESCE(sum(steps),0) AS total FROM steps WHERE user_id = $1 AND day BETWEEN $2 AND $3`,
+    [userId, from, to],
+  );
+  const water = await one(
+    `SELECT COALESCE(sum(ml),0) AS ml FROM water WHERE user_id = $1 AND day BETWEEN $2 AND $3`,
+    [userId, from, to],
+  );
+  const habits = await one(
+    `SELECT (SELECT count(*) FROM habits WHERE user_id = $1 AND NOT archived) AS active,
+            (SELECT count(*) FROM habit_checks hc JOIN habits h ON h.id = hc.habit_id WHERE h.user_id = $1 AND hc.day BETWEEN $2 AND $3) AS checks`,
+    [userId, from, to],
+  );
+  const workouts = await many(
+    `SELECT type, duration_min, day FROM workouts WHERE user_id = $1 AND day BETWEEN $2 AND $3 ORDER BY day`,
+    [userId, from, to],
+  );
+  const days = Math.round((new Date(to) - new Date(from)) / 86400000) + 1;
+  return {
+    from,
+    to,
+    days,
+    done,
+    slipped,
+    focus,
+    steps,
+    water_ml: water.ml,
+    habits: { ...habits, possible: habits.active * days },
+    workouts,
+  };
+}
