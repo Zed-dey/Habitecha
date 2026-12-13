@@ -7,7 +7,7 @@ const props = defineProps({
   events: { type: Array, default: () => [] },
   allDay: { type: Array, default: () => [] }, // [{day, title, color}]
   editable: { type: Boolean, default: true },
-  startHour: { type: Number, default: 6 },
+  startHour: { type: Number, default: 0 },
   endHour: { type: Number, default: 24 },
 });
 const emit = defineEmits(['create', 'edit', 'move', 'drop-task']);
@@ -22,7 +22,8 @@ let timer;
 onMounted(() => {
   timer = setInterval(() => (now.value = new Date()), 30000);
   // Scroll to a sensible hour
-  const h = Math.max(props.startHour, Math.min(new Date().getHours() - 2, 17));
+  // The grid covers the whole day; open it a little before the current hour.
+  const h = Math.max(props.startHour, Math.min(new Date().getHours() - 1, props.endHour - 8));
   scroller.value?.scrollTo({ top: (h - props.startHour) * HOUR, behavior: 'smooth' });
 });
 onUnmounted(() => clearInterval(timer));
@@ -241,7 +242,7 @@ const fmtMin = (m) => fmtTime(new Date(2000, 0, 1, 0, m));
 .grid-wrap { position: relative; display: grid; grid-template-columns: 56px 1fr; }
 .hours { position: relative; }
 .hour-label { position: absolute; right: 8px; transform: translateY(-50%); font-size: 11px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
-.hour-label:first-child { display: none; }
+.hour-label:first-child { transform: translateY(2px); }
 .cols { position: relative; display: grid; grid-template-columns: repeat(var(--cols), 1fr); }
 .hline { position: absolute; left: 0; right: 0; border-top: 1px solid var(--border); pointer-events: none; }
 .col { position: relative; border-left: 1px solid var(--border); cursor: crosshair; touch-action: pan-y; }

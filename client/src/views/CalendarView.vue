@@ -143,6 +143,14 @@ async function quickSchedule(task) {
 }
 
 const scheduledTaskIds = computed(() => new Set(data.events.filter((e) => e.task_id && new Date(e.end_at) > Date.now()).map((e) => e.task_id)));
+const DURATIONS = [10, 15, 20, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];
+const durationOptions = (task) => {
+  const cur = task.estimate_min || 30;
+  return DURATIONS.includes(cur) ? DURATIONS : [...DURATIONS, cur].sort((a, b) => a - b);
+};
+async function setDuration(task, min) {
+  try { await data.update('tasks', task.id, { estimate_min: min }); } catch (e) { app.error(e); }
+}
 const unscheduled = computed(() => data.tasks.filter((x) => !x.done && !scheduledTaskIds.value.has(x.id)).sort((a, b) => (a.due_date || '9999') .localeCompare(b.due_date || '9999')));
 const modes = computed(() => [{ value: 'day', label: 'Day' }, { value: '3day', label: '3 days' }, ...(isMobile.value ? [] : [{ value: 'week', label: 'Week' }]), { value: 'month', label: 'Month' }]);
 </script>
@@ -203,7 +211,13 @@ const modes = computed(() => [{ value: 'day', label: 'Day' }, { value: '3day', l
               <GripVertical :size="15" class="grip" />
               <div class="dt-body">
                 <div class="dt-title">{{ task.title }}</div>
-                <div class="tiny faint">{{ task.due_date ? relDay(task.due_date) : 'No date' }} · {{ fmtDuration(task.estimate_min || 30) }}</div>
+                <div class="tiny faint dt-meta">
+                  <span>{{ task.due_date ? relDay(task.due_date) : 'No date' }}</span>
+                  <select class="dur-select" :value="task.estimate_min || 30" title="How long this task takes" draggable="false"
+                    @mousedown.stop @click.stop @dragstart.prevent.stop @change="(e) => setDuration(task, +e.target.value)">
+                    <option v-for="m in durationOptions(task)" :key="m" :value="m">{{ fmtDuration(m) }}</option>
+                  </select>
+                </div>
               </div>
             </div>
           </TransitionGroup>
@@ -237,7 +251,10 @@ const modes = computed(() => [{ value: 'day', label: 'Day' }, { value: '3day', l
 .drag-task:hover { border-color: var(--primary); transform: translateX(-3px); background: var(--surface); box-shadow: var(--shadow-sm); }
 .drag-task:active { cursor: grabbing; transform: scale(0.97) rotate(-1deg); }
 .grip { color: var(--text-3); flex: none; }
-.dt-body { min-width: 0; }
+.dt-body { min-width: 0; flex: 1; }
+.dt-meta { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.dur-select { appearance: none; -webkit-appearance: none; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font: inherit; font-weight: 600; padding: 2px 8px; border-radius: 999px; cursor: pointer; transition: border-color 0.2s; }
+.dur-select:hover, .dur-select:focus { border-color: var(--border-strong); outline: none; }
 .dt-title { font-weight: 650; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .panel-enter-active, .panel-leave-active { transition: all 0.4s var(--ease-out); }
 .panel-enter-from, .panel-leave-to { opacity: 0; transform: translateX(20px); }
