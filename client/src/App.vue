@@ -48,7 +48,15 @@ const onKey = (e) => {
   }
 };
 const setOnline = () => (app.online = navigator.onLine);
+// Pages work out "today" when they open. If the app stays open past midnight
+// (common for an installed PWA), reload when it comes back so today is right.
+const openedOn = new Date().toDateString();
+const onVisible = () => {
+  if (document.visibilityState === 'visible' && new Date().toDateString() !== openedOn) location.reload();
+};
 onMounted(() => {
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('focus', onVisible);
   timer = setInterval(() => focus.tick(), 500);
   window.addEventListener('keydown', onKey);
   window.addEventListener('online', setOnline);

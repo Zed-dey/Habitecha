@@ -9,8 +9,10 @@ import { changed } from './realtime.js';
  * opts.refs      { column: table } foreign keys that must belong to the same user
  * opts.range     column used by ?from=&to= filters
  * opts.groups    notify group peers on change (calendar-visible data)
+ * opts.after     async (row, req, { created, data }) run after a create or update
+ * opts.beforeDelete async (id, req) run before a row is deleted
  */
-export function crud(app, { path, table, fields, required = [], refs = {}, range, order = 'created_at DESC', groups = false, entity = table, limit = 2000, transform }) {
+export function crud(app, { path, table, fields, required = [], refs = {}, range, order = 'created_at DESC', groups = false, entity = table, limit = 2000, transform, after, beforeDelete }) {
   const pick = (body) => {
     const out = {};
     for (const f of fields) if (body && Object.prototype.hasOwnProperty.call(body, f)) out[f] = body[f] === '' ? null : body[f];
@@ -57,6 +59,7 @@ export function crud(app, { path, table, fields, required = [], refs = {}, range
       vals,
     );
     changed(req.user.id, entity, { groups, origin: req.headers['x-client-id'] });
+    if (after) await after(row, req, { created: true, data });
     return row;
   });
 
@@ -71,10 +74,12 @@ export function crud(app, { path, table, fields, required = [], refs = {}, range
     );
     if (!row) return reply.code(404).send({ error: 'Not found' });
     changed(req.user.id, entity, { groups, origin: req.headers['x-client-id'] });
+    if (after) await after(row, req, { created: false, data });
     return row;
   });
 
   app.delete(`/api/${path}/:id`, { preHandler: app.auth }, async (req, reply) => {
+    if (beforeDelete) await beforeDelete(req.params.id, req);
     const res = await q(`DELETE FROM ${table} WHERE id = $1 AND user_id = $2`, [req.params.id, req.user.id]);
     if (!res.rowCount) return reply.code(404).send({ error: 'Not found' });
     changed(req.user.id, entity, { groups, origin: req.headers['x-client-id'] });

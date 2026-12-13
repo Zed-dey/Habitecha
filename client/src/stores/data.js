@@ -131,7 +131,7 @@ export const useData = defineStore('data', {
     async create(entity, body) {
       const row = await api.post(`/${entity}`, body);
       this[entity === 'water' ? 'water' : entity].push(row);
-      this.afterChange(entity);
+      this.afterChange(entity, body);
       return row;
     },
     async update(entity, id, patch) {
@@ -143,7 +143,7 @@ export const useData = defineStore('data', {
         const row = await api.patch(`/${entity}/${id}`, patch);
         const j = list.findIndex((x) => x.id === id);
         if (j >= 0) list[j] = row;
-        this.afterChange(entity);
+        this.afterChange(entity, patch);
         return row;
       } catch (e) {
         if (before) list[list.findIndex((x) => x.id === id)] = before;
@@ -163,7 +163,9 @@ export const useData = defineStore('data', {
       }
       return removed;
     },
-    afterChange(entity) {
+    afterChange(entity, body) {
+      // The server blocks calendar time for tasks with a time (see syncTaskBlock).
+      if (entity === 'tasks' && body && ['due_date', 'due_time', 'estimate_min', 'title'].some((k) => k in body)) this.reloadEvents().catch(() => {});
       if (['tasks', 'water', 'workouts', 'journal', 'reviews'].includes(entity)) useApp().loadStats().catch(() => {});
     },
 

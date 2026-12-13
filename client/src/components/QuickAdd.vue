@@ -60,7 +60,8 @@ async function submit() {
   try {
     if (mode.value === 'task') {
       await data.create('tasks', parsed.value);
-      app.toast(`Added “${parsed.value.title}”`, 'success');
+      const p = parsed.value;
+      app.toast(p.due_time ? `Added “${p.title}” to your calendar, ${relDay(p.due_date)} at ${p.due_time}` : `Added “${p.title}”`, 'success');
     } else if (mode.value === 'event') {
       const e = parsedEvent.value;
       await data.create('events', { title: e.title, start_at: e.start.toISOString(), end_at: e.end.toISOString(), kind: 'event' });

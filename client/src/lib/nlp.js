@@ -4,6 +4,7 @@ import { localDate } from './date.js';
 /**
  * Natural-language task entry: "gym tomorrow 7am for 1h !!" ->
  * { title: 'Gym', due_date, due_time, estimate_min, priority }
+ * A time range ("5-6pm", "from 5pm to 6pm") sets estimate_min too.
  */
 export function parseTask(text) {
   let rest = ` ${text} `;
@@ -29,11 +30,17 @@ export function parseTask(text) {
     out.due_date = localDate(d);
     if (r.start.isCertain('hour')) {
       out.due_time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      // "from 5pm to 6:30pm" / "5-6pm": the range sets how long it takes
+      if (r.end && r.end.isCertain('hour') && !out.estimate_min) {
+        let mins = Math.round((r.end.date() - d) / 60000);
+        if (mins <= 0) mins += 1440;
+        if (mins > 0 && mins <= 1440) out.estimate_min = mins;
+      }
     }
     rest = rest.slice(0, r.index) + rest.slice(r.index + r.text.length);
   }
 
-  const title = rest.replace(/\s+/g, ' ').replace(/\s+(at|on|by|due)\s*$/i, '').trim();
+  const title = rest.replace(/\s+/g, ' ').replace(/\s+(at|on|by|due|from)\s*$/i, '').trim();
   out.title = title ? title.charAt(0).toUpperCase() + title.slice(1) : '';
   return out;
 }

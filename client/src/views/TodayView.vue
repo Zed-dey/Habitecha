@@ -7,7 +7,8 @@ import { useApp } from '../stores/app.js';
 import { useData } from '../stores/data.js';
 import { api } from '../lib/api.js';
 import { today, greeting, fmtTime, fmtDay, fmtDuration } from '../lib/date.js';
-import { habitStreak, dueToday as habitDue } from '../lib/streak.js';
+import { habitStreak, dueToday as habitDue, frequencyLabel } from '../lib/streak.js';
+import CheckBox from '../components/CheckBox.vue';
 import WaterControls from '../components/WaterControls.vue';
 import TaskItem from '../components/TaskItem.vue';
 import TaskEditor from '../components/TaskEditor.vue';
@@ -66,15 +67,16 @@ const rings = computed(() => [
 ]);
 
 async function toggleHabit(h, e) {
+  const el = e?.currentTarget || e?.target;
   try {
     const on = await data.toggleHabit(h.id, t);
     if (on) {
       const s = habitStreak(data.checksByHabit[h.id] || [], t, h.per_week);
       if (s.unit === 'week' && s.weekDone === s.target) {
-        confettiFrom(e.currentTarget);
+        confettiFrom(el);
         app.toast(`${h.title}: weekly target hit.`, 'success', { icon: '🔥' });
       } else if (s.unit === 'day' && s.streak > 1 && s.streak % 7 === 0) {
-        confettiFrom(e.currentTarget);
+        confettiFrom(el);
         app.toast(`${s.streak}-day streak on ${h.title}!`, 'success', { icon: '🔥' });
       }
     }
@@ -212,8 +214,15 @@ const habitOrder = computed(() => [...habitsDue.value, ...(showRest.value ? rest
 
       <!-- Due -->
       <section class="card span-3" style="--i: 6">
-        <div class="card-title"><span class="icon-bubble"><ListTodo :size="17" /></span> Due today &amp; overdue <span class="spacer"></span><router-link to="/tasks" class="small">All tasks</router-link></div>
-        <TransitionGroup v-if="dueToday.length" name="list" tag="div" class="col tasks">
+        <div class="card-title"><span class="icon-bubble"><ListTodo :size="17" /></span> Due today &amp; overdue <span v-if="habitsDue.length" class="chip tiny">{{ habitsDue.length }} habit{{ habitsDue.length === 1 ? '' : 's' }}</span><span class="spacer"></span><router-link to="/tasks" class="small">All tasks</router-link></div>
+        <TransitionGroup v-if="dueToday.length || habitsDue.length" name="list" tag="div" class="col tasks">
+          <div v-for="h in habitsDue" :key="'h' + h.id" class="habit-task" :class="{ done: data.checkSet.has(`${h.id}|${t}`) }" :style="{ '--c': h.color }">
+            <CheckBox :checked="data.checkSet.has(`${h.id}|${t}`)" :color="h.color" @toggle="(e) => toggleHabit(h, e)" />
+            <div class="ht-body">
+              <div class="ht-title"><span>{{ h.icon }}</span> {{ h.title }}</div>
+              <div class="ht-meta"><span class="ht-tag">Habit</span>{{ frequencyLabel(h.per_week, h.days) }}<template v-if="streakOf(h).unit === 'week'"> · {{ streakOf(h).weekDone }}/{{ streakOf(h).target }} this week</template></div>
+            </div>
+          </div>
           <TaskItem v-for="task in dueToday" :key="task.id" :task="task" @edit="edit" />
         </TransitionGroup>
         <div v-else class="empty compact-empty"><span class="emoji">🎉</span><p class="small">You're all caught up.</p></div>
@@ -275,4 +284,13 @@ const habitOrder = computed(() => [...habitsDue.value, ...(showRest.value ? rest
   .banner { flex-wrap: wrap; }
   .banner .btn { width: 100%; }
 }
+
+.habit-task { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); box-shadow: inset 3px 0 0 var(--c); transition: opacity 0.3s, border-color 0.2s; }
+.habit-task:hover { border-color: var(--border-strong); }
+.habit-task.done { opacity: 0.6; }
+.habit-task.done .ht-title { text-decoration: line-through; color: var(--text-3); }
+.ht-body { flex: 1; min-width: 0; }
+.ht-title { font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.ht-meta { font-size: 12px; color: var(--text-3); font-weight: 550; margin-top: 3px; display: flex; align-items: center; gap: 6px; }
+.ht-tag { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: color-mix(in srgb, var(--c) 75%, var(--text)); }
 </style>

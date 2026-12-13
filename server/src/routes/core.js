@@ -26,7 +26,40 @@ export default async function coreRoutes(app) {
       if (d.done === false) d.done_at = null;
       return d;
     },
+    after: (task, req, { created, data }) => {
+      const timing = created || 'due_date' in data || 'due_time' in data || 'estimate_min' in data;
+      if (timing) return syncTaskBlock(task, req, created);
+      if ('title' in data) return renameTaskBlock(task);
+    },
+    // Deleting a task removes the time blocked for it.
+    beforeDelete: async (id, req) => {
+      const res = await q(`DELETE FROM events WHERE task_id = $1 AND user_id = $2 AND kind = 'block'`, [id, req.user.id]);
+      if (res.rowCount) changed(req.user.id, 'events', { groups: true });
+    },
   });
+
+  /**
+   * A task with a date and a time gets a time block on the calendar, so
+   * "cook today at 7pm for 2h" shows up there straight away. Later edits to the
+   * task's date, time, length or title move or rename that block.
+   */
+  async function syncTaskBlock(task, req, created) {
+    if (!task.due_date || !task.due_time || task.done) return;
+    const linked = created ? null : await one(`SELECT id FROM events WHERE task_id = $1 AND user_id = $2 AND kind = 'block' ORDER BY start_at LIMIT 1`, [task.id, task.user_id]);
+    const day = String(task.due_date).slice(0, 10);
+    // due_date + due_time are the user's local wall clock; the offset turns that into UTC.
+    const start = `(($1::date + $2::time) + make_interval(mins => $3::int)) AT TIME ZONE 'UTC'`;
+    const end = `(${start}) + make_interval(mins => $4::int)`;
+    const params = [day, task.due_time, tzOffset(req), task.estimate_min || 30, task.title];
+    if (linked) await q(`UPDATE events SET start_at = ${start}, end_at = ${end}, title = $5 WHERE id = $6`, [...params, linked.id]);
+    else await q(`INSERT INTO events (user_id, title, start_at, end_at, kind, task_id) VALUES ($6, $5, ${start}, ${end}, 'block', $7)`, [...params, task.user_id, task.id]);
+    changed(task.user_id, 'events', { groups: true });
+  }
+  async function renameTaskBlock(task) {
+    const res = await q(`UPDATE events SET title = $1 WHERE task_id = $2 AND user_id = $3 AND kind = 'block'`, [task.title, task.id, task.user_id]);
+    if (res.rowCount) changed(task.user_id, 'events', { groups: true });
+  }
+
 
   crud(app, {
     path: 'events',
