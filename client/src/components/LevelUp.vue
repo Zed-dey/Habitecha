@@ -24,11 +24,11 @@ watch(() => app.levelUp, (lvl) => {
   </Teleport>
 </template>
 <style scoped>
-.lvl-wrap { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; background: rgba(14, 10, 30, 0.4); backdrop-filter: blur(8px); }
-.lvl-card { position: relative; text-align: center; padding: 40px 50px; background: var(--surface); border-radius: 32px; box-shadow: var(--shadow-lg); overflow: hidden; }
-.rays { position: absolute; inset: -50%; background: conic-gradient(from 0deg, transparent 0 10deg, rgba(124, 92, 255, 0.12) 10deg 20deg, transparent 20deg 30deg); background-size: 100% 100%; animation: spin 12s linear infinite; }
-.medal { position: relative; width: 110px; height: 110px; margin: 0 auto 18px; border-radius: 50%; background: var(--grad); display: grid; place-items: center; box-shadow: var(--shadow-glow); animation: medal 0.9s var(--ease-spring); }
-.medal span { color: #fff; font-size: 46px; font-weight: 800; }
+.lvl-wrap { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; background: rgba(20, 19, 17, 0.35); backdrop-filter: blur(4px); }
+.lvl-card { position: relative; text-align: center; padding: 40px 50px; background: var(--surface); border-radius: var(--r-xl); border: 1px solid var(--border); box-shadow: var(--shadow-lg); overflow: hidden; }
+.rays { position: absolute; inset: -50%; background: repeating-conic-gradient(from 0deg, transparent 0 10deg, var(--primary-soft) 10deg 20deg); animation: spin 18s linear infinite; }
+.medal { position: relative; width: 110px; height: 110px; margin: 0 auto 18px; border-radius: 50%; background: var(--primary); display: grid; place-items: center; animation: medal 0.9s var(--ease-spring); }
+.medal span { color: var(--on-primary); font-size: 44px; font-weight: 650; }
 .lvl-card h2 { position: relative; font-size: 28px; }
 .lvl-card p { position: relative; margin-top: 6px; }
 @keyframes medal { 0% { transform: scale(0) rotate(-180deg); } 100% { transform: scale(1) rotate(0); } }

@@ -61,7 +61,7 @@ function onDragStart(e) {
 
 <template>
   <div ref="el" class="task" :class="{ done: task.done, compact, top3: isTop3 && !task.done }" :draggable="draggable && !task.done" @dragstart="onDragStart" @dblclick="emit('edit', task)">
-    <CheckBox :checked="task.done" :color="goal?.color || 'var(--primary)'" @toggle="toggle" />
+    <CheckBox :checked="task.done" :color="'var(--accent)'" @toggle="toggle" />
     <div class="body" @click="emit('edit', task)">
       <div class="title">
         <Star v-if="isTop3" :size="14" class="star" fill="currentColor" />
@@ -94,10 +94,10 @@ function onDragStart(e) {
   border: 1px solid var(--border);
   transition: transform 0.3s var(--ease-out), box-shadow 0.3s var(--ease-out), background-color 0.3s, opacity 0.4s;
 }
-.task:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
+.task:hover { border-color: var(--border-strong); }
 .task[draggable='true'] { cursor: grab; }
 .task[draggable='true']:active { cursor: grabbing; }
-.task.top3 { border-color: color-mix(in srgb, var(--amber) 40%, transparent); background: linear-gradient(90deg, rgba(245, 158, 11, 0.07), var(--surface) 60%); }
+.task.top3 { box-shadow: inset 3px 0 0 var(--amber); }
 .body { flex: 1; min-width: 0; cursor: pointer; }
 .title { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .t { position: relative; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

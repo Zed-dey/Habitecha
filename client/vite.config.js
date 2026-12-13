@@ -12,8 +12,8 @@ export default defineConfig({
         name: 'Habitecha',
         short_name: 'Habitecha',
         description: 'Tasks, calendar, habits, health and focus in one place.',
-        theme_color: '#7c5cff',
-        background_color: '#f7f6fb',
+        theme_color: '#f7f6f3',
+        background_color: '#f7f6f3',
         display: 'standalone',
         start_url: '/',
         icons: [

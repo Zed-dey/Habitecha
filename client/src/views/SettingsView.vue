@@ -12,7 +12,7 @@ const app = useApp();
 const data = useData();
 const route = useRoute();
 const router = useRouter();
-const COLORS = ['#7c5cff', '#ff6b9d', '#22c55e', '#f59e0b', '#06b6d4', '#ef4444', '#8b5cf6', '#14b8a6'];
+const COLORS = ['#7069c9', '#c2667f', '#4f9a6e', '#c98a2e', '#3f8f9c', '#c4544d', '#8a74c4', '#4a9a8c'];
 
 const profile = ref({});
 const resetProfile = () => {
@@ -247,9 +247,9 @@ const fmtSync = (meta) => (meta?.last_sync ? `Last synced ${relDay(localDate(new
 .save-bar { position: sticky; bottom: 20px; z-index: 10; display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 18px; border-radius: 18px; border: 1px solid var(--border); box-shadow: var(--shadow-lg); }
 .theme-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .theme-opt { display: flex; align-items: center; justify-content: center; gap: 8px; height: 76px; border-radius: 16px; border: 2px solid var(--border); cursor: pointer; font-weight: 700; transition: all 0.35s var(--ease-spring); }
-.theme-opt.light { background: linear-gradient(135deg, #ffffff, #f1eefc); color: #1d1a2e; }
-.theme-opt.dark { background: linear-gradient(135deg, #1a1826, #0e0d16); color: #f1effa; }
-.theme-opt.active { border-color: var(--primary); transform: scale(1.03); box-shadow: var(--shadow-glow); }
+.theme-opt.light { background: #ffffff; color: #1c1b19; }
+.theme-opt.dark { background: #1b1b19; color: #ecebe7; }
+.theme-opt.active { border-color: var(--text); }
 .steps-guide { margin: 12px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--text-2); }
 code { font-size: 12.5px; background: var(--surface-2); padding: 1px 6px; border-radius: 6px; word-break: break-all; }
 .token-box { margin-top: 14px; padding: 14px; border-radius: 14px; background: color-mix(in srgb, var(--mint) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--mint) 35%, transparent); overflow: hidden; }

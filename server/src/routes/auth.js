@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import { one } from '../db.js';
 
 const PUBLIC_USER = 'id, email, name, color, step_goal, water_goal_ml, focus_minutes, break_minutes, created_at';
-const PALETTE = ['#7c5cff', '#ff6b9d', '#22c55e', '#f59e0b', '#06b6d4', '#ef4444', '#8b5cf6', '#14b8a6'];
+const PALETTE = ['#7069c9', '#c2667f', '#4f9a6e', '#c98a2e', '#3f8f9c', '#c4544d', '#8a74c4', '#4a9a8c'];
 
 export default async function authRoutes(app) {
   const sign = (user) => app.jwt.sign({ id: user.id, email: user.email }, { expiresIn: '30d' });

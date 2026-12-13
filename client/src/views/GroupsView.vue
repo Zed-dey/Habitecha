@@ -99,7 +99,7 @@ async function respond(inv, action) {
 
 <style scoped>
 .invites { position: relative; gap: 10px; margin-bottom: 18px; }
-.invite { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-color: color-mix(in srgb, var(--pink) 40%, transparent); background: linear-gradient(90deg, rgba(255, 107, 157, 0.08), var(--surface) 60%); animation: pop 0.5s var(--ease-spring); }
+.invite { display: flex; align-items: center; gap: 12px; flex-wrap: wrap;  animation: pop 0.5s var(--ease-spring); }
 .group-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 .group { display: flex; align-items: center; gap: 16px; color: var(--text); position: relative; overflow: hidden; }
 .group::after { content: ''; position: absolute; inset: auto -40px -60px auto; width: 140px; height: 140px; border-radius: 50%; background: var(--c); opacity: 0.1; transition: transform 0.6s var(--ease-out); }

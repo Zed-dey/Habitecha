@@ -3,7 +3,7 @@ import { q, one, many } from '../db.js';
 import { sendTo, isOnline } from '../realtime.js';
 import { httpError } from '../util.js';
 
-const MEMBER_COLORS = ['#7c5cff', '#ff6b9d', '#22c55e', '#f59e0b', '#06b6d4', '#ef4444', '#8b5cf6', '#14b8a6', '#eab308', '#3b82f6'];
+const MEMBER_COLORS = ['#7069c9', '#c2667f', '#4f9a6e', '#c98a2e', '#3f8f9c', '#c4544d', '#8a74c4', '#4a9a8c', '#b8963a', '#5579b8'];
 const SHARE_FIELDS = ['share_events', 'share_blocks', 'share_focus', 'share_workouts', 'busy_only', 'color'];
 
 const code = () => crypto.randomBytes(6).toString('base64url');

@@ -109,7 +109,7 @@ const words = computed(() => body.value.trim().split(/\s+/).filter(Boolean).leng
 .timeline::before { content: ''; position: absolute; left: 5px; top: 8px; bottom: 0; width: 2px; background: var(--border); }
 .day-group { position: relative; padding-left: 26px; }
 .day-label { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
-.dot { position: absolute; left: 0; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--grad); box-shadow: 0 0 0 4px var(--bg); }
+.dot { position: absolute; left: 0; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--text-3); box-shadow: 0 0 0 4px var(--bg); }
 .entries { position: relative; gap: 10px; }
 .entry { padding: 16px 18px; }
 .entry-body { white-space: pre-wrap; line-height: 1.65; }

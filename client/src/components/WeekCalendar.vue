@@ -15,7 +15,7 @@ const emit = defineEmits(['create', 'edit', 'move', 'drop-task']);
 const HOUR = 54;
 const SNAP = 15;
 const hours = computed(() => Array.from({ length: props.endHour - props.startHour }, (_, i) => props.startHour + i));
-const KIND_COLORS = { event: '#7c5cff', block: '#06b6d4', focus: '#ff6b9d', workout: '#22c55e' };
+const KIND_COLORS = { event: 'var(--blue)', block: 'var(--cyan)', focus: 'var(--violet)', workout: 'var(--mint)' };
 
 const now = ref(new Date());
 let timer;
@@ -229,10 +229,10 @@ const fmtMin = (m) => fmtTime(new Date(2000, 0, 1, 0, m));
 .cal-head, .allday-row { display: grid; grid-template-columns: 56px repeat(var(--cols), 1fr); }
 .cal-head { padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 .day-head { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.dname { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-3); }
-.dnum { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 12px; font-weight: 750; font-size: 16px; transition: all 0.3s var(--ease-spring); }
-.day-head.today .dnum { background: var(--grad); color: #fff; box-shadow: var(--shadow-glow); }
-.day-head.today .dname { color: var(--primary); }
+.dname { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-3); }
+.dnum { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; font-weight: 600; font-size: 15px; transition: all 0.3s var(--ease-spring); }
+.day-head.today .dnum { background: var(--primary); color: var(--on-primary); }
+.day-head.today .dname { color: var(--text); }
 .allday-row { border-bottom: 1px solid var(--border); padding: 4px 0; }
 .allday-row .gutter { display: grid; place-items: center; }
 .allday-cell { display: flex; flex-direction: column; gap: 2px; padding: 0 2px; }
@@ -243,30 +243,29 @@ const fmtMin = (m) => fmtTime(new Date(2000, 0, 1, 0, m));
 .hour-label { position: absolute; right: 8px; transform: translateY(-50%); font-size: 11px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
 .hour-label:first-child { display: none; }
 .cols { position: relative; display: grid; grid-template-columns: repeat(var(--cols), 1fr); }
-.hline { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--border); pointer-events: none; }
+.hline { position: absolute; left: 0; right: 0; border-top: 1px solid var(--border); pointer-events: none; }
 .col { position: relative; border-left: 1px solid var(--border); cursor: crosshair; touch-action: pan-y; }
-.col.today { background: linear-gradient(180deg, rgba(124, 92, 255, 0.045), transparent 80%); }
+.col.today { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
 
 .ev {
   position: absolute;
   z-index: 2;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 6px;
   padding: 4px 7px;
-  background: color-mix(in srgb, var(--c) 16%, var(--surface));
-  border-left: 3px solid var(--c);
-  color: color-mix(in srgb, var(--c) 75%, var(--text));
+  background: color-mix(in srgb, var(--c) 12%, var(--surface));
+  border-left: 2px solid var(--c);
+  color: color-mix(in srgb, var(--c) 55%, var(--text));
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
   transition: top 0.35s var(--ease-out), left 0.35s var(--ease-out), width 0.35s var(--ease-out), height 0.35s var(--ease-out), box-shadow 0.25s, transform 0.25s var(--ease-spring);
   animation: ev-in 0.5s var(--ease-out) both;
   animation-delay: var(--d);
 }
-.ev:hover { box-shadow: var(--shadow); transform: scale(1.02); z-index: 3; }
+.ev:hover { box-shadow: var(--shadow); z-index: 3; }
 .ev.dragging { opacity: 0.35; }
 .ev.block { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 16%, var(--surface)) 0 8px, color-mix(in srgb, var(--c) 10%, var(--surface)) 8px 16px); }
 .ev.busy { background: repeating-linear-gradient(45deg, var(--surface-2) 0 6px, var(--bg-2) 6px 12px); color: var(--text-2); }
-.ev-title { font-weight: 700; font-size: 12.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-title { font-weight: 600; font-size: 12.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ev-time { font-size: 11px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ev.short { display: flex; gap: 6px; align-items: center; padding-top: 1px; }
 .ev.short .ev-time { display: none; }
@@ -275,11 +274,11 @@ const fmtMin = (m) => fmtTime(new Date(2000, 0, 1, 0, m));
 .ev-leave-active { transition: opacity 0.2s, transform 0.2s; }
 .ev-leave-to { opacity: 0; transform: scale(0.9); }
 
-.ghost { position: absolute; left: 3px; right: 3px; z-index: 4; border-radius: 10px; border: 2px dashed var(--primary); background: var(--primary-soft); color: var(--primary); font-size: 11.5px; font-weight: 700; padding: 3px 7px; pointer-events: none; animation: ghost-in 0.25s var(--ease-spring); }
-.ghost.drop { border-color: var(--pink); background: rgba(255, 107, 157, 0.12); color: var(--pink); }
+.ghost { position: absolute; left: 3px; right: 3px; z-index: 4; border-radius: 10px; border: 1.5px dashed var(--text-3); background: var(--primary-soft); color: var(--text); font-size: 11.5px; font-weight: 600; padding: 3px 7px; pointer-events: none; animation: ghost-in 0.25s var(--ease-spring); }
+.ghost.drop { border-color: var(--text-2); background: var(--surface-2); color: var(--text); }
 @keyframes ghost-in { from { transform: scaleY(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
 
-.now { position: absolute; left: 0; right: 0; height: 2px; background: var(--pink); z-index: 5; pointer-events: none; transition: top 1s linear; }
-.now span { position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 0 0 rgba(255, 107, 157, 0.6); animation: now-pulse 2s infinite; }
-@keyframes now-pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 107, 157, 0.6); } 100% { box-shadow: 0 0 0 10px rgba(255, 107, 157, 0); } }
+.now { position: absolute; left: 0; right: 0; height: 1.5px; background: var(--red); z-index: 5; pointer-events: none; transition: top 1s linear; }
+.now span { position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); animation: now-pulse 2s infinite; }
+@keyframes now-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--red) 50%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
 </style>

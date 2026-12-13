@@ -127,7 +127,7 @@ const doneToday = computed(() => data.tasks.filter((x) => x.done && x.done_at &&
 .gdot { width: 8px; height: 8px; border-radius: 50%; background: var(--g); }
 .sections { display: flex; flex-direction: column; gap: 22px; position: relative; }
 .sec-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.sec-label { font-weight: 750; font-size: 14px; }
+.sec-label { font-weight: 620; font-size: 14px; }
 .sec-label.red { color: var(--red); }
 .sec-label.amber { color: var(--amber); }
 .sec-label.violet { color: var(--violet); }

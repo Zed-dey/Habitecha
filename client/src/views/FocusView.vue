@@ -107,12 +107,9 @@ const estimateCompare = computed(() => {
         <div class="timer-wrap">
           <div class="aura"></div>
           <svg class="timer-svg" viewBox="0 0 320 320">
-            <defs>
-              <linearGradient id="tgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b6cff" /><stop offset="1" stop-color="#ff6b9d" /></linearGradient>
-            </defs>
-            <circle cx="160" cy="160" :r="R" stroke="var(--surface-2)" stroke-width="14" fill="none" />
+            <circle cx="160" cy="160" :r="R" stroke="var(--surface-2)" stroke-width="6" fill="none" />
             <g class="ticks"><line v-for="n in 60" :key="n" x1="160" y1="8" x2="160" :y2="n % 5 === 0 ? 18 : 13" :transform="`rotate(${n * 6} 160 160)`" /></g>
-            <circle cx="160" cy="160" :r="R" stroke="url(#tgrad)" stroke-width="14" fill="none" stroke-linecap="round"
+            <circle cx="160" cy="160" :r="R" stroke="var(--text)" stroke-width="6" fill="none" stroke-linecap="round"
               :stroke-dasharray="C" :stroke-dashoffset="C * (1 - (focus.running ? focus.progress : 0))" transform="rotate(-90 160 160)" class="prog" />
           </svg>
           <div class="timer-center">
@@ -168,7 +165,7 @@ const estimateCompare = computed(() => {
       <div class="col side">
         <section class="card">
           <div class="card-title"><Zap :size="17" class="amber" /> This week</div>
-          <BarChart :data="week" :height="140" color="#ff6b9d" :format="fmtDuration" />
+          <BarChart :data="week" :height="140" color="var(--violet)" :format="fmtDuration" />
         </section>
         <section class="card">
           <div class="card-title">Recent sessions</div>
@@ -201,16 +198,16 @@ const estimateCompare = computed(() => {
 .focus-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; align-items: start; }
 .timer-card { display: flex; flex-direction: column; align-items: center; padding: 30px 24px; gap: 22px; }
 .timer-wrap { position: relative; width: min(320px, 78vw); aspect-ratio: 1; }
-.aura { position: absolute; inset: 12%; border-radius: 50%; background: var(--grad); filter: blur(50px); opacity: 0.18; transition: opacity 0.6s; }
+.aura { position: absolute; inset: 14%; border-radius: 50%; border: 1px solid var(--border); opacity: 0.6; transition: opacity 0.6s; }
 .running .aura { animation: breathe 5s ease-in-out infinite; opacity: 0.35; }
 @keyframes breathe { 0%, 100% { transform: scale(0.92); opacity: 0.22; } 50% { transform: scale(1.12); opacity: 0.45; } }
 .timer-svg { position: relative; width: 100%; height: 100%; }
 .ticks line { stroke: var(--border-strong); stroke-width: 2; stroke-linecap: round; }
-.prog { transition: stroke-dashoffset 0.6s linear; filter: drop-shadow(0 4px 12px rgba(200, 107, 255, 0.4)); }
+.prog { transition: stroke-dashoffset 0.6s linear;  }
 .timer-center { position: absolute; inset: 0; display: grid; place-items: center; }
 .center-col { align-items: center; gap: 4px; text-align: center; }
-.mode-label { font-size: 12px; font-weight: 750; letter-spacing: 0.14em; text-transform: uppercase; color: var(--primary); }
-.time { font-size: clamp(48px, 13vw, 68px); font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+.mode-label { font-size: 12px; font-weight: 620; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-3); }
+.time { font-size: clamp(48px, 13vw, 68px); font-weight: 650; letter-spacing: -0.04em; line-height: 1; }
 .task-label { max-width: 200px; font-size: 14px; font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brk-icon { color: var(--amber); animation: float 2.5s ease-in-out infinite; }
 .setup { width: 100%; max-width: 420px; gap: 12px; }
@@ -220,20 +217,20 @@ const estimateCompare = computed(() => {
 .preset.active { border-color: var(--primary); background: var(--primary-soft); transform: scale(1.04); }
 .center-text { text-align: center; }
 input[type='range'] { padding: 8px 0; accent-color: var(--primary); background: none; }
-.start-btn { animation: pulse-ring 2.2s infinite, gradient-drift 8s ease infinite; }
+.start-btn { }
 .run-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .distract { color: var(--amber); }
 .estimate { width: 100%; max-width: 420px; }
 .est-bar { height: 8px; border-radius: 99px; background: var(--surface-2); margin-top: 8px; overflow: hidden; }
-.est-bar span { display: block; height: 100%; border-radius: inherit; background: var(--grad-fresh); transition: width 0.8s var(--ease-out); }
-.est-bar span.over { background: var(--grad-warm); }
+.est-bar span { display: block; height: 100%; border-radius: inherit; background: var(--mint); transition: width 0.8s var(--ease-out); }
+.est-bar span.over { background: var(--amber); }
 .side { gap: 18px; }
 .amber { color: var(--amber); }
 .hist { position: relative; gap: 4px; }
 .hist-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--border); }
 .hist-row:last-child { border-bottom: none; }
 .h-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--border-strong); flex: none; }
-.h-dot.ok { background: var(--mint); box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.15); }
+.h-dot.ok { background: var(--mint); }
 .h-body { flex: 1; min-width: 0; }
 @media (max-width: 960px) { .focus-grid { grid-template-columns: 1fr; } }
 </style>

@@ -72,7 +72,7 @@ async function setShare(key, value) {
   group.value.me[key] = value;
   try { await api.patch(`/groups/${group.value.id}/me`, { [key]: value }); } catch (e) { group.value.me[key] = prev; app.error(e); }
 }
-const COLORS = ['#7c5cff', '#ff6b9d', '#22c55e', '#f59e0b', '#06b6d4', '#ef4444', '#8b5cf6', '#14b8a6', '#eab308', '#3b82f6'];
+const COLORS = ['#7069c9', '#c2667f', '#4f9a6e', '#c98a2e', '#3f8f9c', '#c4544d', '#8a74c4', '#4a9a8c', '#b8963a', '#5579b8'];
 async function removeMember(m) {
   const self = m.id === app.user.id;
   if (!confirm(self ? `Leave ${group.value.name}?` : `Remove ${m.name} from the group?`)) return;
@@ -188,7 +188,7 @@ const sharingCount = computed(() => SHARE.filter((s) => group.value?.me?.[s.key]
 
 <style scoped>
 .g-emoji { width: 62px; height: 62px; border-radius: 20px; display: grid; place-items: center; font-size: 32px; background: var(--surface); box-shadow: var(--shadow); animation: float 4s ease-in-out infinite; }
-.nudge { margin-bottom: 16px; padding: 12px 16px; color: var(--primary); background: color-mix(in srgb, var(--violet) 7%, var(--surface)); flex-wrap: wrap; }
+.nudge { margin-bottom: 16px; padding: 12px 16px; color: var(--text); background: var(--surface-2); flex-wrap: wrap; }
 .nudge .small { color: var(--text-2); }
 .member-list { position: relative; gap: 4px; }
 .member { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 12px; transition: background 0.2s; }

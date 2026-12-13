@@ -35,11 +35,11 @@ const tiles = computed(() => {
   const f = facts.value;
   if (!f) return [];
   return [
-    { label: 'Tasks done', value: f.done.length, icon: CheckCircle2, c: '#22c55e' },
-    { label: 'Focus', value: f.focus.minutes, fmt: fmtDuration, icon: Timer, c: '#ff6b9d' },
-    { label: kind.value === 'weekly' ? 'Avg steps' : 'Steps', value: Number(f.steps.avg), icon: Footprints, c: '#06b6d4' },
-    { label: 'Habits', value: f.habits.possible ? Math.round((f.habits.checks / f.habits.possible) * 100) : 0, suffix: '%', icon: Sparkles, c: '#f59e0b' },
-    { label: 'Water', value: f.water_ml / 1000, decimals: 1, suffix: 'L', icon: Droplets, c: '#3b82f6' },
+    { label: 'Tasks done', value: f.done.length, icon: CheckCircle2, c: 'var(--mint)' },
+    { label: 'Focus', value: f.focus.minutes, fmt: fmtDuration, icon: Timer, c: 'var(--violet)' },
+    { label: kind.value === 'weekly' ? 'Avg steps' : 'Steps', value: Number(f.steps.avg), icon: Footprints, c: 'var(--cyan)' },
+    { label: 'Habits', value: f.habits.possible ? Math.round((f.habits.checks / f.habits.possible) * 100) : 0, suffix: '%', icon: Sparkles, c: 'var(--amber)' },
+    { label: 'Water', value: f.water_ml / 1000, decimals: 1, suffix: 'L', icon: Droplets, c: 'var(--blue)' },
   ];
 });
 
@@ -170,16 +170,15 @@ const past = computed(() => data.reviews.filter((r) => !(r.day === t && r.kind =
 .tile { padding: 16px; display: flex; flex-direction: column; gap: 2px; position: relative; overflow: hidden; }
 .tile::after { content: ''; position: absolute; right: -20px; top: -20px; width: 70px; height: 70px; border-radius: 50%; background: var(--c); opacity: 0.1; }
 .t-icon { color: var(--c); margin-bottom: 6px; }
-.t-val { font-size: 24px; font-weight: 800; }
+.t-val { font-size: 24px; font-weight: 650; }
 .mint { color: var(--mint); }
 .amber { color: var(--amber); }
 .violet { color: var(--violet); }
 .done-list { gap: 6px; }
 .done-row { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 550; }
-.tick { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--mint); color: #fff; font-size: 11px; font-weight: 900; flex: none; }
+.tick { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--mint); color: #fff; font-size: 11px; font-weight: 650; flex: none; }
 .slip-list { position: relative; gap: 8px; }
 .slip-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); }
-.summary-card { background: linear-gradient(135deg, rgba(124, 92, 255, 0.08), var(--surface) 60%); }
 .summary { font-size: 15.5px; line-height: 1.65; font-weight: 500; }
 .caret { display: inline-block; width: 2px; height: 1.1em; background: var(--primary); vertical-align: text-bottom; margin-left: 2px; animation: blink 0.8s step-end infinite; }
 @keyframes blink { 50% { opacity: 0; } }

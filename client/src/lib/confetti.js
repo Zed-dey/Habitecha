@@ -1,4 +1,4 @@
-const COLORS = ['#7c5cff', '#ff6b9d', '#22c55e', '#f59e0b', '#06b6d4', '#c86bff'];
+const COLORS = ['#7069c9', '#c2667f', '#4f9a6e', '#c98a2e', '#3f8f9c', '#a07cc0'];
 
 /** Lightweight canvas confetti. origin is {x, y} in viewport px (defaults to centre). */
 export function confetti({ x, y, count = 90, spread = 1, power = 1 } = {}) {

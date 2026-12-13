@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue';
-const props = defineProps({ checked: Boolean, color: { type: String, default: 'var(--primary)' }, size: { type: Number, default: 24 }, round: { type: Boolean, default: true } });
+const props = defineProps({ checked: Boolean, color: { type: String, default: 'var(--accent)' }, size: { type: Number, default: 24 }, round: { type: Boolean, default: true } });
 const emit = defineEmits(['toggle']);
 const burst = ref(false);
 function click(e) {

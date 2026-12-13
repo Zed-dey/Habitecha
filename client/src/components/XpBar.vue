@@ -19,8 +19,8 @@ const s = computed(() => app.stats);
 </template>
 <style scoped>
 .xp-top { gap: 8px; margin-bottom: 6px; }
-.lvl { font-weight: 800; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--grad); color: #fff; }
-.week { font-weight: 700; color: var(--amber); }
-.bar { height: 7px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
-.bar span { display: block; height: 100%; border-radius: inherit; background: var(--grad); background-size: 200% 100%; animation: gradient-drift 4s ease infinite; transition: width 1.2s var(--ease-out); box-shadow: 0 0 12px rgba(200, 107, 255, 0.6); }
+.lvl { font-weight: 650; font-size: 12px; padding: 1px 7px; border-radius: 6px; background: var(--primary); color: var(--on-primary); }
+.week { font-weight: 600; color: var(--text-2); }
+.bar { height: 4px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.bar span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 1.2s var(--ease-out); }
 </style>

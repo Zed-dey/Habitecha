@@ -13,7 +13,7 @@ import TaskEditor from '../components/TaskEditor.vue';
 const app = useApp();
 const data = useData();
 const t = today();
-const COLORS = ['#7c5cff', '#ff6b9d', '#f59e0b', '#22c55e', '#06b6d4', '#ef4444', '#8b5cf6', '#14b8a6'];
+const COLORS = ['#7069c9', '#c2667f', '#c98a2e', '#4f9a6e', '#3f8f9c', '#c4544d', '#8a74c4', '#4a9a8c'];
 
 const progress = (g) => {
   const tasks = data.tasks.filter((x) => x.goal_id === g.id);
@@ -147,7 +147,7 @@ const byHorizon = computed(() => [
 .goal-glow { position: absolute; top: -60px; right: -60px; width: 180px; height: 180px; border-radius: 50%; background: var(--c); opacity: 0.12; filter: blur(30px); transition: transform 0.6s var(--ease-out), opacity 0.4s; pointer-events: none; }
 .goal:hover .goal-glow { transform: scale(1.4); opacity: 0.2; }
 .g-top { position: relative; display: flex; gap: 16px; align-items: flex-start; }
-.pct { font-weight: 800; font-size: 17px; color: var(--c); }
+.pct { font-weight: 650; font-size: 17px; color: var(--c); }
 .g-info { flex: 1; min-width: 0; }
 .g-info h2 { font-size: 18px; }
 .g-info p { margin-top: 4px; }

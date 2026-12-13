@@ -68,7 +68,7 @@ const mm = computed(() => {
 
 <template>
   <div class="shell">
-    <aside class="sidebar glass">
+    <aside class="sidebar">
       <router-link to="/" class="brand">
         <span class="logo"><img src="/favicon.svg" alt="" /></span>
         <span class="brand-name">Habitecha</span>
@@ -175,30 +175,29 @@ const mm = computed(() => {
 .shell { min-height: 100vh; }
 .sidebar {
   position: fixed;
-  inset: 12px auto 12px 12px;
+  inset: 0 auto 0 0;
   width: var(--sidebar-w);
-  border: 1px solid var(--border);
-  border-radius: var(--r-xl);
-  padding: 18px 14px 14px;
+  border-right: 1px solid var(--border);
+  background: var(--bg);
+  padding: 20px 14px 14px;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  box-shadow: var(--shadow);
   z-index: 20;
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 2px 8px; color: var(--text); }
-.logo { width: 34px; height: 34px; display: grid; place-items: center; transition: transform 0.6s var(--ease-spring); }
-.logo img { width: 34px; height: 34px; filter: drop-shadow(0 4px 10px rgba(124, 92, 255, 0.4)); }
-.brand:hover .logo { transform: rotate(-12deg) scale(1.08); }
-.brand-name { font-weight: 800; font-size: 18px; letter-spacing: -0.03em; }
+.logo { width: 26px; height: 26px; display: grid; place-items: center; transition: transform 0.6s var(--ease-spring); }
+.logo img { width: 26px; height: 26px; }
+.brand:hover .logo { transform: rotate(-8deg); }
+.brand-name { font-weight: 650; font-size: 16px; letter-spacing: -0.02em; }
 
 .quick-btn {
   display: flex;
   align-items: center;
   gap: 8px;
-  border: 1px dashed var(--border-strong);
-  background: transparent;
-  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 9px;
   padding: 9px 12px;
   color: var(--text-2);
   font-weight: 600;
@@ -206,7 +205,7 @@ const mm = computed(() => {
   cursor: pointer;
   transition: all 0.25s var(--ease-out);
 }
-.quick-btn:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+.quick-btn:hover { border-color: var(--border-strong); color: var(--text); }
 .quick-btn kbd { margin-left: auto; font: inherit; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); }
 
 .nav { position: relative; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; flex: 1; margin: 0 -4px; padding: 0 4px; }
@@ -215,32 +214,30 @@ const mm = computed(() => {
   left: 4px;
   right: 4px;
   top: 0;
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--primary-soft);
   transition: transform 0.5s var(--ease-spring), height 0.3s var(--ease-out), opacity 0.3s;
   z-index: 0;
 }
-.nav-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-3); padding: 14px 12px 6px; }
+.nav-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-3); padding: 14px 12px 6px; }
 .nav-item {
   position: relative;
   z-index: 1;
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 9px 12px;
-  border-radius: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
   color: var(--text-2);
-  font-weight: 600;
+  font-weight: 550;
   font-size: 14px;
   transition: color 0.25s, transform 0.25s var(--ease-out);
 }
 .nav-item svg { transition: transform 0.45s var(--ease-spring); }
 .nav-item:hover { color: var(--text); }
-.nav-item:hover svg { transform: scale(1.15) rotate(-6deg); }
-.nav-item.active { color: var(--primary); }
-.badge { margin-left: auto; background: var(--pink); color: #fff; font-size: 11px; font-weight: 700; border-radius: 99px; padding: 1px 7px; animation: pop 0.5s var(--ease-spring); }
+.nav-item:hover svg { transform: scale(1.08); }
+.nav-item.active { color: var(--text); font-weight: 600; }
+.badge { margin-left: auto; background: var(--text); color: var(--bg); font-size: 11px; font-weight: 700; border-radius: 99px; padding: 1px 7px; animation: pop 0.5s var(--ease-spring); }
 .dot { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); animation: pulse-ring 1.8s infinite; }
 
 .side-foot { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border); padding-top: 12px; }
@@ -250,9 +247,9 @@ const mm = computed(() => {
 .me { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 4px 6px; border-radius: 12px; color: var(--text); transition: background 0.2s; }
 .me:hover { background: var(--surface-2); }
 .me-text { min-width: 0; }
-.me-name { font-weight: 700; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.me-name { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.main { margin-left: calc(var(--sidebar-w) + 12px); min-height: 100vh; position: relative; }
+.main { margin-left: var(--sidebar-w); min-height: 100vh; position: relative; }
 .offline-bar { position: sticky; top: 0; z-index: 15; display: flex; gap: 8px; align-items: center; justify-content: center; padding: 8px; font-size: 13px; font-weight: 600; background: var(--amber); color: #fff; }
 
 .focus-pill {
@@ -268,11 +265,11 @@ const mm = computed(() => {
   border: 1px solid var(--border);
   box-shadow: var(--shadow-lg);
   cursor: pointer;
-  color: var(--primary);
+  color: var(--text);
   transition: transform 0.3s var(--ease-spring);
 }
 .focus-pill:hover { transform: scale(1.05); }
-.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); animation: pulse-ring 1.5s infinite; }
+.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse-ring 1.5s infinite; }
 
 .bottom-nav { display: none; }
 .sheet, .sheet-backdrop { display: none; }
@@ -291,9 +288,9 @@ const mm = computed(() => {
     align-items: center;
     justify-content: space-around;
     padding: 6px;
-    border-radius: 24px;
+    border-radius: 18px;
     border: 1px solid var(--border);
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow);
   }
   .tab {
     position: relative;
@@ -311,7 +308,7 @@ const mm = computed(() => {
     min-width: 54px;
     transition: color 0.25s, transform 0.3s var(--ease-spring);
   }
-  .tab.active { color: var(--primary); }
+  .tab.active { color: var(--text); }
   .tab.active svg { animation: pop 0.45s var(--ease-spring); }
   .tab:active { transform: scale(0.9); }
   .badge.mobile { position: absolute; top: 0; right: 6px; margin: 0; font-size: 10px; padding: 0 5px; }
@@ -319,13 +316,13 @@ const mm = computed(() => {
     width: 54px;
     height: 54px;
     margin-top: -26px;
-    border-radius: 18px;
+    border-radius: 16px;
     border: none;
-    background: var(--grad);
-    color: #fff;
+    background: var(--primary);
+    color: var(--on-primary);
     display: grid;
     place-items: center;
-    box-shadow: var(--shadow-glow);
+    box-shadow: var(--shadow);
     transition: transform 0.35s var(--ease-spring);
   }
   .fab:active { transform: scale(0.88) rotate(90deg); }

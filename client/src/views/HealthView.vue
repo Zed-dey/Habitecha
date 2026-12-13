@@ -1,4 +1,5 @@
 <script setup>
+import { Coffee, GlassWater, Milk } from '../lib/icons.js';
 import { ref, computed, onMounted } from 'vue';
 import { Footprints, Droplets, Dumbbell, Smartphone, Plus, Trash2, Pencil, Check, Flame, Route } from 'lucide-vue-next';
 import { useApp } from '../stores/app.js';
@@ -110,7 +111,7 @@ const recent = computed(() => data.workouts.slice(0, 10));
           <span v-if="stepSource" class="chip" :class="stepSource === 'ios' ? 'cyan' : ''"><Smartphone v-if="stepSource === 'ios'" :size="12" />{{ stepSource === 'ios' ? 'Synced from iPhone' : 'Manual' }}</span>
         </div>
         <div class="steps-main">
-          <ProgressRing :value="stepsToday / stepGoal" :size="150" :stroke="14" :gradient="['#34d399', '#06b6d4']">
+          <ProgressRing :value="stepsToday / stepGoal" :size="150" :stroke="14" :gradient="['var(--mint)']">
             <div class="col" style="gap: 0; align-items: center">
               <Footprints :size="20" class="walk" />
               <span class="big nums"><CountUp :value="stepsToday" /></span>
@@ -134,7 +135,7 @@ const recent = computed(() => data.workouts.slice(0, 10));
             <router-link to="/settings#steps" class="tiny"><Smartphone :size="12" style="vertical-align: -2px" /> Sync from iPhone</router-link>
           </div>
         </div>
-        <BarChart :data="stepBars" :goal="stepGoal" :height="130" color="#22c55e" goal-color="#06b6d4" />
+        <BarChart :data="stepBars" :goal="stepGoal" :height="130" color="var(--mint)" goal-color="var(--text-3)" />
       </section>
 
       <!-- Water -->
@@ -146,9 +147,9 @@ const recent = computed(() => data.workouts.slice(0, 10));
           </WaterGlass>
           <div class="col water-side">
             <div class="water-btns">
-              <button class="wbtn" @click="addWater(150, $event)"><span class="we">☕</span><span class="bold">Cup</span><span class="tiny faint">150 ml</span></button>
-              <button class="wbtn" @click="addWater(250, $event)"><span class="we">🥛</span><span class="bold">Glass</span><span class="tiny faint">250 ml</span></button>
-              <button class="wbtn" @click="addWater(500, $event)"><span class="we">🧴</span><span class="bold">Bottle</span><span class="tiny faint">500 ml</span></button>
+              <button class="wbtn" @click="addWater(150, $event)"><Coffee class="we" :size="20" :stroke-width="1.6" /><span class="bold">Cup</span><span class="tiny faint">150 ml</span></button>
+              <button class="wbtn" @click="addWater(250, $event)"><GlassWater class="we" :size="20" :stroke-width="1.6" /><span class="bold">Glass</span><span class="tiny faint">250 ml</span></button>
+              <button class="wbtn" @click="addWater(500, $event)"><Milk class="we" :size="20" :stroke-width="1.6" /><span class="bold">Bottle</span><span class="tiny faint">500 ml</span></button>
             </div>
             <div class="row" style="gap: 6px">
               <input class="input" type="number" min="1" v-model="customMl" placeholder="Custom ml" @keydown.enter="addWater(customMl, $event)" />
@@ -164,7 +165,7 @@ const recent = computed(() => data.workouts.slice(0, 10));
             <button class="btn icon sm ghost" @click="data.remove('water', w.id).catch(app.error)"><Trash2 :size="14" /></button>
           </div>
         </TransitionGroup>
-        <BarChart :data="waterBars" :goal="waterGoal" :height="100" color="#3b82f6" goal-color="#06b6d4" :format="(v) => (v / 1000).toFixed(1) + 'L'" />
+        <BarChart :data="waterBars" :goal="waterGoal" :height="100" color="var(--blue)" goal-color="var(--text-3)" :format="(v) => (v / 1000).toFixed(1) + 'L'" />
       </section>
 
       <!-- Workouts -->
@@ -202,32 +203,29 @@ const recent = computed(() => data.workouts.slice(0, 10));
 </template>
 
 <style scoped>
-.icon-bubble.green { background: rgba(34, 197, 94, 0.13); color: var(--mint); }
-.icon-bubble.blue { background: rgba(59, 130, 246, 0.13); color: var(--blue); }
-.icon-bubble.pink { background: rgba(255, 107, 157, 0.14); color: var(--pink); }
 .steps-main, .water-main { display: flex; align-items: center; gap: 24px; margin-bottom: 18px; flex-wrap: wrap; }
 .walk { color: var(--mint); animation: step 1.4s ease-in-out infinite; }
 @keyframes step { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-3px) rotate(6deg); } }
-.big { font-size: 26px; font-weight: 800; line-height: 1.1; }
-.mid { font-size: 22px; font-weight: 800; }
+.big { font-size: 26px; font-weight: 650; line-height: 1.1; }
+.mid { font-size: 22px; font-weight: 650; }
 .steps-side { gap: 12px; flex: 1; min-width: 160px; }
 .sm-sel { padding: 7px 10px; font-size: 13px; }
 .water-side { flex: 1; gap: 10px; min-width: 200px; }
 .water-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .wbtn { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 10px 4px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--surface); cursor: pointer; transition: all 0.3s var(--ease-spring); font-size: 13px; }
-.wbtn:hover { border-color: var(--blue); transform: translateY(-3px); box-shadow: var(--shadow-sm); }
+.wbtn:hover { border-color: var(--border-strong); transform: translateY(-2px); }
 .wbtn:active { transform: scale(0.92); }
-.we { font-size: 22px; transition: transform 0.4s var(--ease-spring); }
-.wbtn:hover .we { transform: scale(1.2) rotate(-10deg); }
+.we { color: var(--text-2); margin-bottom: 2px; transition: transform 0.4s var(--ease-spring); }
+.wbtn:hover .we { transform: rotate(-8deg); }
 .water-log { position: relative; display: flex; flex-direction: column; margin-bottom: 14px; }
 .wl-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
 .drop { color: var(--blue); }
 .workouts { position: relative; display: flex; flex-direction: column; gap: 8px; }
 .workout { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); flex-wrap: wrap; }
-.w-emoji { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; background: var(--surface); box-shadow: var(--shadow-sm); }
+.w-emoji { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-size: 20px; background: var(--surface); border: 1px solid var(--border); }
 .w-body { flex: 1; min-width: 120px; }
 .type-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .type { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--surface); cursor: pointer; font-weight: 650; font-size: 12.5px; transition: all 0.3s var(--ease-spring); }
 .type span { font-size: 22px; }
-.type.active { border-color: var(--pink); background: rgba(255, 107, 157, 0.1); transform: scale(1.05); }
+.type.active { border-color: var(--text); background: var(--surface-2); }
 </style>

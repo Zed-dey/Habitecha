@@ -30,8 +30,8 @@ async function submit() {
 }
 
 const orbit = [
-  { icon: CheckSquare, c: '#7c5cff' }, { icon: CalendarDays, c: '#06b6d4' }, { icon: Sparkles, c: '#f59e0b' },
-  { icon: HeartPulse, c: '#ff6b9d' }, { icon: Timer, c: '#22c55e' }, { icon: Users, c: '#8b5cf6' },
+  { icon: CheckSquare, c: 'var(--text-2)' }, { icon: CalendarDays, c: 'var(--text-2)' }, { icon: Sparkles, c: 'var(--text-2)' },
+  { icon: HeartPulse, c: 'var(--text-2)' }, { icon: Timer, c: 'var(--text-2)' }, { icon: Users, c: 'var(--text-2)' },
 ];
 </script>
 
@@ -46,7 +46,7 @@ const orbit = [
           </span>
         </div>
       </div>
-      <h1 class="hero-title">Plan. Do. <span class="grad-text">Review.</span></h1>
+      <h1 class="hero-title">Plan. Do. <span class="faint">Review.</span></h1>
       <p class="hero-sub">Tasks, calendar, habits, health and focus in one calm place, and insights that show how they connect.</p>
     </section>
 
@@ -91,7 +91,7 @@ const orbit = [
 .hero-sub { max-width: 420px; color: var(--text-2); font-size: 17px; animation: rise-in 0.8s var(--ease-out) 0.35s both; }
 .orbit { position: relative; width: 300px; height: 300px; margin-bottom: 10px; animation: rise-in 1s var(--ease-out) both; }
 .core { position: absolute; inset: 0; margin: auto; width: 96px; height: 96px; display: grid; place-items: center; animation: float 4s ease-in-out infinite; }
-.core img { width: 96px; height: 96px; filter: drop-shadow(0 14px 30px rgba(124, 92, 255, 0.45)); }
+.core img { width: 96px; height: 96px;  }
 .ring { position: absolute; inset: 0; border-radius: 50%; border: 1.5px dashed var(--border-strong); animation: spin 40s linear infinite; }
 .planet {
   position: absolute;
@@ -118,7 +118,7 @@ const orbit = [
 .form { margin-top: 22px; gap: 14px; }
 .err { color: var(--red); font-weight: 600; }
 .switch-link { text-align: center; margin-top: 18px; }
-.spinner { width: 18px; height: 18px; border: 2.5px solid rgba(255, 255, 255, 0.4); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+.spinner { width: 18px; height: 18px; border: 2px solid color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor; border-radius: 50%; animation: spin 0.7s linear infinite; }
 .swap-enter-active, .swap-leave-active { transition: all 0.25s var(--ease-out); }
 .swap-enter-from { opacity: 0; transform: translateY(8px); }
 .swap-leave-to { opacity: 0; transform: translateY(-8px); }

@@ -18,15 +18,15 @@ export default async function demoRoutes(app) {
     try {
       await c.query('BEGIN');
       const user = (await c.query('SELECT step_goal, water_goal_ml FROM users WHERE id = $1', [uid])).rows[0];
-      const g1 = (await c.query(`INSERT INTO goals (user_id, title, description, horizon, target_date, color) VALUES ($1,'Run a half marathon','Build up to 21 km by spring','quarter',$2,'#ff6b9d') RETURNING id`, [uid, addDays(t, 75)])).rows[0].id;
-      const g2 = (await c.query(`INSERT INTO goals (user_id, title, description, horizon, target_date, color) VALUES ($1,'Ship the side project','Launch v1 to the first 100 users','year',$2,'#7c5cff') RETURNING id`, [uid, addDays(t, 240)])).rows[0].id;
-      const g3 = (await c.query(`INSERT INTO goals (user_id, title, description, horizon, target_date, color) VALUES ($1,'Read 12 books','One a month','year',$2,'#f59e0b') RETURNING id`, [uid, addDays(t, 300)])).rows[0].id;
+      const g1 = (await c.query(`INSERT INTO goals (user_id, title, description, horizon, target_date, color) VALUES ($1,'Run a half marathon','Build up to 21 km by spring','quarter',$2,'#c2667f') RETURNING id`, [uid, addDays(t, 75)])).rows[0].id;
+      const g2 = (await c.query(`INSERT INTO goals (user_id, title, description, horizon, target_date, color) VALUES ($1,'Ship the side project','Launch v1 to the first 100 users','year',$2,'#7069c9') RETURNING id`, [uid, addDays(t, 240)])).rows[0].id;
+      const g3 = (await c.query(`INSERT INTO goals (user_id, title, description, horizon, target_date, color) VALUES ($1,'Read 12 books','One a month','year',$2,'#c98a2e') RETURNING id`, [uid, addDays(t, 300)])).rows[0].id;
 
       const habits = [
-        ['Morning stretch', '🧘', '#22c55e', g1, 0.85],
-        ['Read 20 pages', '📚', '#f59e0b', g3, 0.7],
-        ['No phone after 10pm', '📵', '#06b6d4', null, 0.55],
-        ['Practice guitar', '🎸', '#ff6b9d', null, 0.45],
+        ['Morning stretch', '🧘', '#4f9a6e', g1, 0.85],
+        ['Read 20 pages', '📚', '#c98a2e', g3, 0.7],
+        ['No phone after 10pm', '📵', '#3f8f9c', null, 0.55],
+        ['Practice guitar', '🎸', '#c2667f', null, 0.45],
       ];
       const habitIds = [];
       for (const [title, icon, color, goal, rate] of habits) {

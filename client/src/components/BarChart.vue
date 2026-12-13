@@ -29,13 +29,13 @@ const hover = ref(null);
 <style scoped>
 .bars { position: relative; display: flex; align-items: flex-end; gap: 4px; padding-bottom: 20px; }
 .bar-col { position: relative; flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
-.bar { width: 100%; max-width: 30px; border-radius: 7px 7px 4px 4px; background: color-mix(in srgb, var(--bc) 35%, transparent); transition: height 0.9s var(--ease-out), background-color 0.3s, transform 0.25s var(--ease-spring); transform-origin: bottom; }
-.bar.hit { background: var(--bc); box-shadow: 0 4px 14px color-mix(in srgb, var(--bc) 40%, transparent); }
-.bar.hl { background: var(--grad); }
-.bar-col:hover .bar { transform: scaleX(1.12); }
+.bar { width: 100%; max-width: 30px; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--bc) 28%, transparent); transition: height 0.9s var(--ease-out), background-color 0.3s, transform 0.25s var(--ease-spring); transform-origin: bottom; }
+.bar.hit { background: var(--bc); }
+.bar.hl { background: var(--text); }
+.bar-col:hover .bar { opacity: 0.8; }
 .lbl { position: absolute; bottom: -20px; font-size: 10.5px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
-.lbl.hl { color: var(--primary); font-weight: 800; }
-.goal { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--gc); z-index: 1; pointer-events: none; transition: bottom 0.8s var(--ease-out); }
+.lbl.hl { color: var(--text); font-weight: 700; }
+.goal { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--gc); z-index: 1; pointer-events: none; transition: bottom 0.8s var(--ease-out); }
 .goal span { position: absolute; right: 0; top: -20px; font-size: 10.5px; font-weight: 700; color: var(--gc); background: var(--surface); padding: 0 4px; border-radius: 4px; }
 .tip { position: absolute; bottom: calc(100% + 4px); z-index: 5; background: var(--text); color: var(--bg); font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 8px; white-space: nowrap; pointer-events: none; }
 .tip-enter-active { transition: all 0.25s var(--ease-spring); }

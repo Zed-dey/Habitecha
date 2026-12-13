@@ -16,7 +16,7 @@ const days = computed(() => range(addDays(t, -13), t));
 const heatDays = computed(() => range(addDays(t, -83), t));
 
 const EMOJIS = ['✨', '🧘', '📚', '🏃', '💧', '🥗', '🎸', '✍️', '🧠', '🛏️', '📵', '🌿', '🧹', '💊', '🙏', '🎨', '🚴', '☀️', '🦷', '💪'];
-const COLORS = ['#22c55e', '#7c5cff', '#ff6b9d', '#f59e0b', '#06b6d4', '#ef4444', '#8b5cf6', '#14b8a6'];
+const COLORS = ['#4f9a6e', '#7069c9', '#c2667f', '#c98a2e', '#3f8f9c', '#c4544d', '#8a74c4', '#4a9a8c'];
 
 const modalOpen = ref(false);
 const form = ref({});
@@ -183,10 +183,10 @@ const heatLevel = (d) => {
 .heat-card { margin-bottom: 18px; }
 .heat { display: grid; grid-template-rows: repeat(7, 1fr); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
 .cell { aspect-ratio: 1; border-radius: 4px; background: var(--surface-2); animation: rise-in 0.4s var(--ease-out) both; animation-delay: calc(var(--i) * 6ms); max-height: 18px; }
-.cell.l1 { background: rgba(34, 197, 94, 0.25); }
-.cell.l2 { background: rgba(34, 197, 94, 0.45); }
-.cell.l3 { background: rgba(34, 197, 94, 0.7); }
-.cell.l4 { background: #22c55e; }
+.cell.l1 { background: color-mix(in srgb, var(--mint) 25%, var(--surface-2)); }
+.cell.l2 { background: color-mix(in srgb, var(--mint) 50%, var(--surface-2)); }
+.cell.l3 { background: color-mix(in srgb, var(--mint) 75%, var(--surface-2)); }
+.cell.l4 { background: var(--mint); }
 .habit-list { position: relative; display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
 .habit { padding: 18px; position: relative; }
 .habit:hover { box-shadow: var(--shadow); }
@@ -197,14 +197,14 @@ const heatLevel = (d) => {
 .h-icon.on span { animation: pop 0.5s var(--ease-spring); }
 .h-info { flex: 1; min-width: 0; }
 .h-meta { gap: 10px; margin-top: 4px; flex-wrap: wrap; }
-.streak { display: inline-flex; align-items: center; gap: 4px; font-weight: 750; color: var(--text-2); }
+.streak { display: inline-flex; align-items: center; gap: 4px; font-weight: 620; color: var(--text-2); }
 .streak.hot { color: var(--amber); }
 .streak.hot .flame { animation: flicker 1.2s ease-in-out infinite; transform-origin: bottom center; }
 @keyframes flicker { 0%, 100% { transform: scale(1) rotate(-3deg); } 25% { transform: scale(1.15, 1.05) rotate(2deg); } 50% { transform: scale(0.95, 1.12) rotate(-2deg); } 75% { transform: scale(1.1) rotate(3deg); } }
 .days { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; margin-top: 16px; }
 .day { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; cursor: pointer; padding: 2px 0; }
 .dl { font-size: 10px; font-weight: 650; color: var(--text-3); }
-.day.today .dl { color: var(--c); font-weight: 800; }
+.day.today .dl { color: var(--c); font-weight: 650; }
 .dot { width: 100%; max-width: 24px; aspect-ratio: 1; border-radius: 8px; background: var(--surface-2); transition: all 0.35s var(--ease-spring); }
 .day:hover .dot { transform: scale(1.15); background: color-mix(in srgb, var(--c) 25%, var(--surface-2)); }
 .day.on .dot { background: var(--c); box-shadow: 0 3px 8px color-mix(in srgb, var(--c) 40%, transparent); }
