@@ -1,7 +1,7 @@
 <script setup>
 import { Repeat } from 'lucide-vue-next';
 /**
- * Month grid (Monday-first). Shows up to a few events per day with "+N more";
+ * Month grid (starts on the user's first day of the week). Shows up to a few events per day with "+N more";
  * click a day to open it in day view, the hover "+" adds an event, click an
  * event to edit it.
  */
@@ -9,7 +9,7 @@ import { computed } from 'vue';
 import { today, addDays, parseDay, localDate } from '../lib/date.js';
 
 const props = defineProps({
-  days: Array, // every day shown, whole weeks, Monday first
+  days: Array, // every day shown, whole weeks, from the first day of the week
   month: Number, // 0-11, the month being shown
   events: { type: Array, default: () => [] },
   allDay: { type: Array, default: () => [] }, // {id, day, title, color}

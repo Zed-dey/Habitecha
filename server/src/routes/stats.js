@@ -75,8 +75,9 @@ export default async function statsRoutes(app) {
     const t = today(req);
     const off = tzOffset(req);
     const all = await xpBetween(uid, '1900-01-01', '2999-12-31', off);
-    const wk = await xpBetween(uid, weekStart(t), t, off);
-    const lastWk = await xpBetween(uid, addDays(weekStart(t), -7), addDays(weekStart(t), -1), off);
+    const ws = (await one('SELECT week_start FROM users WHERE id = $1', [uid]))?.week_start ?? 1;
+    const wk = await xpBetween(uid, weekStart(t, ws), t, off);
+    const lastWk = await xpBetween(uid, addDays(weekStart(t, ws), -7), addDays(weekStart(t, ws), -1), off);
 
     const checks = await many(
       `SELECT hc.habit_id, hc.day, h.per_week FROM habit_checks hc JOIN habits h ON h.id = hc.habit_id WHERE h.user_id = $1 ORDER BY hc.day`,
@@ -87,8 +88,8 @@ export default async function statsRoutes(app) {
     const streaks = {};
     let best = 0; // in days, for badges: a week-long streak of a weekly habit counts as 7 days
     for (const [hid, { perWeek, days }] of Object.entries(byHabit)) {
-      const cur = habitStreak(days, t, perWeek);
-      const b = Math.max(cur.streak, bestStreak(days, perWeek));
+      const cur = habitStreak(days, t, perWeek, ws);
+      const b = Math.max(cur.streak, bestStreak(days, perWeek, ws));
       streaks[hid] = { current: cur.streak, best: b, unit: cur.unit };
       best = Math.max(best, cur.unit === 'week' ? b * 7 : b);
     }

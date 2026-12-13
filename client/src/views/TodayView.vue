@@ -9,6 +9,7 @@ import { api } from '../lib/api.js';
 import { today, greeting, fmtTime, fmtDay, fmtDuration } from '../lib/date.js';
 import { habitStreak, dueToday as habitDue, frequencyLabel } from '../lib/streak.js';
 import CheckBox from '../components/CheckBox.vue';
+import { weekStart } from '../lib/date.js';
 import WaterControls from '../components/WaterControls.vue';
 import TaskItem from '../components/TaskItem.vue';
 import TaskEditor from '../components/TaskEditor.vue';
@@ -43,7 +44,7 @@ const upcoming = computed(() => {
 const steps = computed(() => data.stepsByDay[t] || 0);
 const water = computed(() => data.waterByDay[t] || 0);
 // Weekly habits that already hit this week's target drop out of today's count.
-const habitsDue = computed(() => data.activeHabits.filter((h) => habitDue(data.checksByHabit[h.id] || [], t, h.per_week, h.days)));
+const habitsDue = computed(() => data.activeHabits.filter((h) => habitDue(data.checksByHabit[h.id] || [], t, h.per_week, h.days, weekStart.value)));
 const habitsDone = computed(() => habitsDue.value.filter((h) => data.checkSet.has(`${h.id}|${t}`)).length);
 const focusToday = computed(() => todayFocus.value);
 const todayFocus = ref(0);
@@ -71,7 +72,7 @@ async function toggleHabit(h, e) {
   try {
     const on = await data.toggleHabit(h.id, t);
     if (on) {
-      const s = habitStreak(data.checksByHabit[h.id] || [], t, h.per_week);
+      const s = habitStreak(data.checksByHabit[h.id] || [], t, h.per_week, weekStart.value);
       if (s.unit === 'week' && s.weekDone === s.target) {
         confettiFrom(el);
         app.toast(`${h.title}: weekly target hit.`, 'success', { icon: '🔥' });
@@ -84,8 +85,8 @@ async function toggleHabit(h, e) {
     app.error(err);
   }
 }
-const streakOf = (h) => habitStreak(data.checksByHabit[h.id] || [], t, h.per_week);
-const isDue = (h) => habitDue(data.checksByHabit[h.id] || [], t, h.per_week, h.days);
+const streakOf = (h) => habitStreak(data.checksByHabit[h.id] || [], t, h.per_week, weekStart.value);
+const isDue = (h) => habitDue(data.checksByHabit[h.id] || [], t, h.per_week, h.days, weekStart.value);
 const showRest = ref(false);
 const restHabits = computed(() => data.activeHabits.filter((h) => !isDue(h)));
 const habitOrder = computed(() => [...habitsDue.value, ...(showRest.value ? restHabits.value : [])]);

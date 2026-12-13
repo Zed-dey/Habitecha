@@ -5,7 +5,7 @@ import Modal from './Modal.vue';
 import { useData } from '../stores/data.js';
 import { useApp } from '../stores/app.js';
 import { localDate, addDays } from '../lib/date.js';
-import { WEEKDAYS, weekdayOf, describeRepeat, localZone, shortDay } from '../lib/repeat.js';
+import { WEEKDAYS, weekdayOrder, weekdayOf, describeRepeat, localZone, shortDay } from '../lib/repeat.js';
 import { askScope } from '../lib/scope.js';
 
 const props = defineProps({ open: Boolean, event: Object });
@@ -160,7 +160,7 @@ const today = localDate();
       <Transition name="collapse">
         <div v-if="form.freq !== 'none'" class="repeat-more">
           <div v-if="form.freq === 'weekly'" class="days">
-            <button v-for="(d, i) in WEEKDAYS" :key="d" type="button" class="day" :class="{ active: form.days.includes(i) }" @click="toggleDay(i)">{{ d }}</button>
+            <button v-for="i in weekdayOrder()" :key="i" type="button" class="day" :class="{ active: form.days.includes(i) }" @click="toggleDay(i)">{{ WEEKDAYS[i] }}</button>
           </div>
           <div class="row ends">
             <span class="small muted">Every</span>

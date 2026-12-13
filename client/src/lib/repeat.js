@@ -2,9 +2,11 @@
  * Repeating events on the client: labels, quick-add parsing and helpers.
  * Weekdays are numbered Monday = 0 ... Sunday = 6 (same as the server).
  */
-import { parseDay, localDate } from './date.js';
+import { parseDay, localDate, weekStart } from './date.js';
 
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/** Weekday indexes in display order, following the week-start setting. */
+export const weekdayOrder = () => (weekStart.value === 0 ? [6, 0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6]);
 export const weekdayOf = (day) => (parseDay(day).getDay() + 6) % 7;
 export const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 

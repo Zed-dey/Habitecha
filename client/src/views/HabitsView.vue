@@ -5,6 +5,8 @@ import { useApp } from '../stores/app.js';
 import { useData } from '../stores/data.js';
 import { today, addDays, range, parseDay } from '../lib/date.js';
 import { habitStreak, bestStreak, dueToday, completionRate, frequencyLabel } from '../lib/streak.js';
+import { weekdayOrder } from '../lib/repeat.js';
+import { weekStart } from '../lib/date.js';
 import { confettiFrom } from '../lib/confetti.js';
 import Modal from '../components/Modal.vue';
 import ProgressRing from '../components/ProgressRing.vue';
@@ -70,8 +72,8 @@ const freqHint = computed(() => {
 });
 const info = (h) => {
   const list = data.checksByHabit[h.id] || [];
-  const s = habitStreak(list, t, h.per_week);
-  const best = Math.max(s.streak, bestStreak(list, h.per_week));
+  const s = habitStreak(list, t, h.per_week, weekStart.value);
+  const best = Math.max(s.streak, bestStreak(list, h.per_week, weekStart.value));
   return { ...s, best, rate: completionRate(list, t, h.per_week) };
 };
 const unitLabel = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
@@ -80,7 +82,7 @@ async function toggle(h, day, e) {
   try {
     const on = await data.toggleHabit(h.id, day);
     if (on) {
-      const s = habitStreak(data.checksByHabit[h.id] || [], t, h.per_week);
+      const s = habitStreak(data.checksByHabit[h.id] || [], t, h.per_week, weekStart.value);
       if (s.unit === 'week' && day >= addDays(t, -6) && s.weekDone === s.target) {
         confettiFrom(e.currentTarget);
         app.toast(`Weekly target hit for ${h.title}: ${unitLabel(s.streak, 'week')} in a row.`, 'success', { icon: '🔥' });
@@ -94,7 +96,7 @@ async function toggle(h, day, e) {
 const visible = computed(() => data.habits.filter((h) => !h.archived));
 const archived = computed(() => data.habits.filter((h) => h.archived));
 const showArchived = ref(false);
-const dueNow = computed(() => visible.value.filter((h) => dueToday(data.checksByHabit[h.id] || [], t, h.per_week, h.days)));
+const dueNow = computed(() => visible.value.filter((h) => dueToday(data.checksByHabit[h.id] || [], t, h.per_week, h.days, weekStart.value)));
 const todayDone = computed(() => dueNow.value.filter((h) => data.checkSet.has(`${h.id}|${t}`)).length);
 const dayLetter = (d) => parseDay(d).toLocaleDateString(undefined, { weekday: 'narrow' });
 // Heat map: share of check-ins on a day, relative to daily habits (weekly ones only add).
@@ -199,7 +201,7 @@ const heatLevel = (d) => {
       </div>
       <div class="field"><label>On which days <span class="faint">(optional)</span></label>
         <div class="freq">
-          <button v-for="(d, i) in WEEKDAYS" :key="d" type="button" class="freq-opt day-opt" :class="{ active: form.days?.includes(i) }" @click="toggleDay(i)">{{ d }}</button>
+          <button v-for="i in weekdayOrder()" :key="i" type="button" class="freq-opt day-opt" :class="{ active: form.days?.includes(i) }" @click="toggleDay(i)">{{ WEEKDAYS[i] }}</button>
         </div>
         <span class="tiny faint">{{ freqHint }}{{ !form.days?.length && form.per_week < 7 ? ' Pick days to have it show up only on those days.' : '' }}</span>
       </div>

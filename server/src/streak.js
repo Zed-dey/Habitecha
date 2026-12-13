@@ -6,8 +6,9 @@
  * - Daily habits (perWeek = 7): streak counts days. One missed day per rolling
  *   7 days is forgiven when the day before it was done. Today not done yet
  *   never breaks the streak.
- * - "N times a week" habits (perWeek 1-6): streak counts weeks (Monday to
- *   Sunday) that reached the target. The current week only adds to the streak
+ * - "N times a week" habits (perWeek 1-6): streak counts weeks that reached
+ *   the target. Weeks start on the user's chosen day (`ws`: 0 = Sunday,
+ *   1 = Monday). The current week only adds to the streak
  *   once its target is reached and never breaks it while in progress. A past
  *   week that misses the target ends the streak.
  * - A habit may be pinned to weekdays (`schedule`, 0 = Monday ... 6 = Sunday).
@@ -19,11 +20,12 @@ const DAY_MS = 86400000;
 const toMs = (day) => Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10));
 const fromMs = (ms) => new Date(ms).toISOString().slice(0, 10);
 export const shiftDay = (day, n) => fromMs(toMs(day) + n * DAY_MS);
-export const mondayOf = (day) => shiftDay(day, -((new Date(toMs(day)).getUTCDay() + 6) % 7));
+/** First day of the week containing `day`; ws 0 = Sunday, 1 = Monday. */
+export const weekStartOf = (day, ws = 1) => shiftDay(day, -((new Date(toMs(day)).getUTCDay() - ws + 7) % 7));
 
-/** Number of done days in the Monday-Sunday week containing `day`. */
-export function weekCount(set, day) {
-  const start = mondayOf(day);
+/** Number of done days in the week containing `day`. */
+export function weekCount(set, day, ws = 1) {
+  const start = weekStartOf(day, ws);
   let n = 0;
   for (let i = 0; i < 7; i++) if (set.has(shiftDay(start, i))) n++;
   return n;
@@ -49,10 +51,10 @@ function dailyStreak(set, today) {
   return { streak, graceUsed };
 }
 
-function weeklyStreak(set, today, target) {
-  const met = (day) => weekCount(set, day) >= target;
+function weeklyStreak(set, today, target, ws) {
+  const met = (day) => weekCount(set, day, ws) >= target;
   let streak = met(today) ? 1 : 0;
-  let w = shiftDay(mondayOf(today), -7);
+  let w = shiftDay(weekStartOf(today, ws), -7);
   for (let i = 0; i < 600 && met(w); i++) {
     streak++;
     w = shiftDay(w, -7);
@@ -66,15 +68,15 @@ function weeklyStreak(set, today, target) {
  * @param {number} perWeek        1-7 (7 = daily)
  * @returns {{streak:number, unit:'day'|'week', graceUsed:boolean, weekDone:number, target:number}}
  */
-export function habitStreak(days, today, perWeek = 7) {
+export function habitStreak(days, today, perWeek = 7, ws = 1) {
   const set = days instanceof Set ? days : new Set(days);
   const target = Math.min(7, Math.max(1, Number(perWeek) || 7));
-  const r = target === 7 ? dailyStreak(set, today) : weeklyStreak(set, today, target);
-  return { ...r, unit: target === 7 ? 'day' : 'week', weekDone: weekCount(set, today), target };
+  const r = target === 7 ? dailyStreak(set, today) : weeklyStreak(set, today, target, ws);
+  return { ...r, unit: target === 7 ? 'day' : 'week', weekDone: weekCount(set, today, ws), target };
 }
 
 /** Longest streak in the history (same units and forgiveness as habitStreak). */
-export function bestStreak(days, perWeek = 7) {
+export function bestStreak(days, perWeek = 7, ws = 1) {
   const set = days instanceof Set ? days : new Set(days);
   const sorted = [...set].sort();
   if (!sorted.length) return 0;
@@ -86,11 +88,11 @@ export function bestStreak(days, perWeek = 7) {
       best = Math.max(best, dailyStreak(set, d).streak);
     }
   } else {
-    const weeks = [...new Set(sorted.map(mondayOf))];
+    const weeks = [...new Set(sorted.map((d) => weekStartOf(d, ws)))];
     for (const w of weeks) {
-      const sunday = shiftDay(w, 6);
-      if (weekCount(set, sunday) < target) continue;
-      best = Math.max(best, weeklyStreak(set, sunday, target).streak);
+      const lastDay = shiftDay(w, 6);
+      if (weekCount(set, lastDay, ws) < target) continue;
+      best = Math.max(best, weeklyStreak(set, lastDay, target, ws).streak);
     }
   }
   return best;
@@ -105,12 +107,12 @@ export const weekdayOf = (day) => (new Date(toMs(day)).getUTCDay() + 6) % 7;
  * week's target is not met yet. Otherwise daily habits are always due and weekly
  * ones until the week's target is met.
  */
-export function dueToday(days, today, perWeek = 7, schedule = null) {
+export function dueToday(days, today, perWeek = 7, schedule = null, ws = 1) {
   const set = days instanceof Set ? days : new Set(days);
   if (set.has(today)) return true;
   const target = Number(perWeek) || 7;
-  if (schedule && schedule.length) return schedule.includes(weekdayOf(today)) && weekCount(set, today) < target;
-  return target >= 7 || weekCount(set, today) < target;
+  if (schedule && schedule.length) return schedule.includes(weekdayOf(today)) && weekCount(set, today, ws) < target;
+  return target >= 7 || weekCount(set, today, ws) < target;
 }
 
 /** Share of expected check-ins done over the last `weeks` full-or-partial weeks (0..1). */

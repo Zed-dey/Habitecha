@@ -1,3 +1,4 @@
+import { ref } from 'vue';
 const pad = (n) => String(n).padStart(2, '0');
 
 /** Local calendar date as YYYY-MM-DD */
@@ -18,10 +19,11 @@ export function addDays(day, n) {
 export function diffDays(a, b) {
   return Math.round((parseDay(a) - parseDay(b)) / 86400000);
 }
+/** First day of the week from the user's setting: 0 = Sunday, 1 = Monday. */
+export const weekStart = ref(0);
 export function startOfWeek(day = today()) {
   const d = parseDay(day);
-  const dow = (d.getDay() + 6) % 7;
-  d.setDate(d.getDate() - dow);
+  d.setDate(d.getDate() - ((d.getDay() - weekStart.value + 7) % 7));
   return localDate(d);
 }
 export function range(from, to) {

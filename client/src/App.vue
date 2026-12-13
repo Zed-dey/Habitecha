@@ -10,6 +10,7 @@ import Toasts from './components/Toasts.vue';
 import QuickAdd from './components/QuickAdd.vue';
 import LevelUp from './components/LevelUp.vue';
 import ScopeDialog from './components/ScopeDialog.vue';
+import { weekStart } from './lib/date.js';
 
 const app = useApp();
 const data = useData();
@@ -48,6 +49,8 @@ const onKey = (e) => {
     app.quickAddOpen = !app.quickAddOpen;
   }
 };
+// Calendars and weekly habit targets follow the user's first day of the week.
+watch(() => app.user?.week_start, (v) => (weekStart.value = v ?? 0), { immediate: true });
 const setOnline = () => (app.online = navigator.onLine);
 // Pages work out "today" when they open. If the app stays open past midnight
 // (common for an installed PWA), reload when it comes back so today is right.

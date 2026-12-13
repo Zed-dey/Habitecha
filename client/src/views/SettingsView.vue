@@ -7,6 +7,7 @@ import { useData } from '../stores/data.js';
 import { api } from '../lib/api.js';
 import { relDay, localDate } from '../lib/date.js';
 import Avatar from '../components/Avatar.vue';
+import Segmented from '../components/Segmented.vue';
 
 const app = useApp();
 const data = useData();
@@ -21,6 +22,9 @@ const resetProfile = () => {
 };
 resetProfile();
 const saving = ref(false);
+async function setWeekStart(v) {
+  try { await app.updateMe({ week_start: v }); } catch (e) { app.error(e); }
+}
 async function saveProfile() {
   saving.value = true;
   try {
@@ -149,6 +153,11 @@ const fmtSync = (meta) => (meta?.last_sync ? `Last synced ${relDay(localDate(new
           <button class="theme-opt light" :class="{ active: app.theme === 'light' }" @click="app.theme !== 'light' && app.toggleTheme()"><Sun :size="18" /> Light</button>
           <button class="theme-opt dark" :class="{ active: app.theme === 'dark' }" @click="app.theme !== 'dark' && app.toggleTheme()"><Moon :size="18" /> Dark</button>
         </div>
+        <div class="field week-start">
+          <label>Week starts on</label>
+          <Segmented :model-value="app.user?.week_start ?? 0" :options="[{ value: 0, label: 'Sunday' }, { value: 1, label: 'Monday' }]" @update:model-value="setWeekStart" />
+          <span class="tiny faint">Used by the calendar and for weekly habit targets.</span>
+        </div>
       </section>
 
       <section id="steps" class="card" style="--i: 3">
@@ -265,4 +274,5 @@ code { font-size: 12.5px; background: var(--surface-2); padding: 1px 6px; border
 .integ:last-child { border-bottom: none; }
 .i-logo { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; background: var(--surface-2); font-size: 20px; color: var(--primary); flex: none; }
 .spin { animation: spin 0.8s linear infinite; }
+.week-start { margin-top: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 </style>

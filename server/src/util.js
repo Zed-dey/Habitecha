@@ -30,10 +30,11 @@ export function dayRange(from, to) {
   return out;
 }
 
-export function weekStart(day) {
-  const d = new Date(`${day}T12:00:00Z`);
-  const dow = (d.getUTCDay() + 6) % 7; // Monday = 0
-  return addDays(day, -dow);
+/** First day of the week containing `day`; ws 0 = Sunday, 1 = Monday. */
+export function weekStart(day, ws = 1) {
+  const d = new Date(`${day}T00:00:00Z`);
+  const back = (d.getUTCDay() - ws + 7) % 7;
+  return addDays(day, -back);
 }
 
 export function httpError(code, message) {
