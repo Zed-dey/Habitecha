@@ -133,7 +133,7 @@ export default async function demoRoutes(app) {
       await c.query(`INSERT INTO steps (user_id, day, steps, source) VALUES ($1,$2,4312,'manual') ON CONFLICT DO NOTHING`, [uid, t]);
 
       // A twice-a-week habit: Tuesdays and Saturdays, one week missed (forgiven).
-      const runHabit = (await c.query(`INSERT INTO habits (user_id, title, icon, color, goal_id, per_week) VALUES ($1,'Long run','🏃','#5579b8',$2,2) RETURNING id`, [uid, g1])).rows[0].id;
+      const runHabit = (await c.query(`INSERT INTO habits (user_id, title, icon, color, goal_id, per_week, days) VALUES ($1,'Long run','🏃','#5579b8',$2,2,'{1,5}') RETURNING id`, [uid, g1])).rows[0].id;
       for (let i = 41; i >= 1; i--) {
         const day = addDays(t, -i);
         const dow = new Date(`${day}T12:00:00Z`).getUTCDay();

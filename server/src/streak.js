@@ -8,8 +8,11 @@
  *   never breaks the streak.
  * - "N times a week" habits (perWeek 1-6): streak counts weeks (Monday to
  *   Sunday) that reached the target. The current week only adds to the streak
- *   once its target is reached and never breaks it while in progress. One missed
- *   week per rolling 4 weeks is forgiven when the week before it was met.
+ *   once its target is reached and never breaks it while in progress. A past
+ *   week that misses the target ends the streak.
+ * - A habit may be pinned to weekdays (`schedule`, 0 = Monday ... 6 = Sunday).
+ *   It is then due on those days only; without a schedule a weekly habit is
+ *   due every day until the week's target is met.
  */
 
 const DAY_MS = 86400000;
@@ -50,21 +53,11 @@ function weeklyStreak(set, today, target) {
   const met = (day) => weekCount(set, day) >= target;
   let streak = met(today) ? 1 : 0;
   let w = shiftDay(mondayOf(today), -7);
-  let walked = 0;
-  let lastGrace = null;
-  let graceUsed = false;
-  for (let i = 0; i < 600; i++) {
-    if (met(w)) streak++;
-    else {
-      const ok = (lastGrace === null || walked - lastGrace >= 4) && met(shiftDay(w, -7));
-      if (!ok) break;
-      lastGrace = walked;
-      graceUsed = true;
-    }
-    walked++;
+  for (let i = 0; i < 600 && met(w); i++) {
+    streak++;
     w = shiftDay(w, -7);
   }
-  return { streak, graceUsed };
+  return { streak, graceUsed: false };
 }
 
 /**
@@ -103,11 +96,21 @@ export function bestStreak(days, perWeek = 7) {
   return best;
 }
 
-/** Is the habit still asking for attention today? (Weekly habits stop once the week's target is met.) */
-export function dueToday(days, today, perWeek = 7) {
+/** Weekday index of a day, 0 = Monday ... 6 = Sunday. */
+export const weekdayOf = (day) => (new Date(toMs(day)).getUTCDay() + 6) % 7;
+
+/**
+ * Is the habit asking for attention today?
+ * Checked today: always shown. Pinned to weekdays: due on those days while the
+ * week's target is not met yet. Otherwise daily habits are always due and weekly
+ * ones until the week's target is met.
+ */
+export function dueToday(days, today, perWeek = 7, schedule = null) {
   const set = days instanceof Set ? days : new Set(days);
-  if ((Number(perWeek) || 7) >= 7) return true;
-  return set.has(today) || weekCount(set, today) < perWeek;
+  if (set.has(today)) return true;
+  const target = Number(perWeek) || 7;
+  if (schedule && schedule.length) return schedule.includes(weekdayOf(today)) && weekCount(set, today) < target;
+  return target >= 7 || weekCount(set, today) < target;
 }
 
 /** Share of expected check-ins done over the last `weeks` full-or-partial weeks (0..1). */
@@ -119,8 +122,16 @@ export function completionRate(days, today, perWeek = 7, lookbackDays = 28) {
   return Math.min(1, done / expected);
 }
 
-export const frequencyLabel = (perWeek) => {
+const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+export const frequencyLabel = (perWeek, schedule = null) => {
   const n = Number(perWeek) || 7;
+  if (schedule && schedule.length && schedule.length < 7) {
+    const sorted = [...schedule].sort((a, b) => a - b);
+    if (sorted.join() === '0,1,2,3,4') return 'Weekdays';
+    if (sorted.join() === '5,6') return 'Weekends';
+    return sorted.map((d) => DAY_NAMES[d]).join(', ');
+  }
   if (n >= 7) return 'Every day';
   if (n === 1) return 'Once a week';
   if (n === 2) return 'Twice a week';

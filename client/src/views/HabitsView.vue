@@ -23,12 +23,12 @@ const form = ref({});
 const editingId = ref(null);
 function openNew() {
   editingId.value = null;
-  form.value = { title: '', icon: '✨', color: COLORS[data.habits.length % COLORS.length], goal_id: '', per_week: 7 };
+  form.value = { title: '', icon: '✨', color: COLORS[data.habits.length % COLORS.length], goal_id: '', per_week: 7, days: [] };
   modalOpen.value = true;
 }
 function openEdit(h) {
   editingId.value = h.id;
-  form.value = { title: h.title, icon: h.icon, color: h.color, goal_id: h.goal_id || '', per_week: h.per_week || 7 };
+  form.value = { title: h.title, icon: h.icon, color: h.color, goal_id: h.goal_id || '', per_week: h.per_week || 7, days: [...(h.days || [])] };
   modalOpen.value = true;
   menu.value = null;
 }
@@ -52,6 +52,22 @@ async function remove(h) {
 }
 
 const FREQS = [7, 6, 5, 4, 3, 2, 1];
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+function toggleDay(i) {
+  const d = form.value.days;
+  form.value.days = d.includes(i) ? d.filter((x) => x !== i) : [...d, i].sort();
+  if (form.value.days.length) form.value.per_week = form.value.days.length;
+}
+function pickFreq(n) {
+  form.value.per_week = n;
+  if (form.value.days.length !== n) form.value.days = [];
+}
+const freqHint = computed(() => {
+  const f = form.value;
+  if (f.days?.length && f.days.length < 7) return `Shows up on ${frequencyLabel(f.per_week, f.days)}. The streak grows each week you do it ${f.days.length === 1 ? 'once' : f.days.length + ' times'}.`;
+  if (f.per_week >= 7) return 'Shows up every day.';
+  return `${frequencyLabel(f.per_week)}. Shows up every day until you've done it ${f.per_week === 1 ? 'once' : f.per_week + ' times'} that week. Miss a week and the streak resets.`;
+});
 const info = (h) => {
   const list = data.checksByHabit[h.id] || [];
   const s = habitStreak(list, t, h.per_week);
@@ -78,7 +94,7 @@ async function toggle(h, day, e) {
 const visible = computed(() => data.habits.filter((h) => !h.archived));
 const archived = computed(() => data.habits.filter((h) => h.archived));
 const showArchived = ref(false);
-const dueNow = computed(() => visible.value.filter((h) => dueToday(data.checksByHabit[h.id] || [], t, h.per_week)));
+const dueNow = computed(() => visible.value.filter((h) => dueToday(data.checksByHabit[h.id] || [], t, h.per_week, h.days)));
 const todayDone = computed(() => dueNow.value.filter((h) => data.checkSet.has(`${h.id}|${t}`)).length);
 const dayLetter = (d) => parseDay(d).toLocaleDateString(undefined, { weekday: 'narrow' });
 // Heat map: share of check-ins on a day, relative to daily habits (weekly ones only add).
@@ -103,7 +119,7 @@ const heatLevel = (d) => {
 
     <div class="card grace-note">
       <ShieldCheck :size="18" />
-      <span class="small">Streaks are forgiving. Daily habits can miss one day a week; weekly habits count in weeks and can miss one week a month.</span>
+      <span class="small">Daily habits can miss one day a week without losing the streak. Weekly habits count in weeks: hit the target each week to keep it going.</span>
     </div>
 
     <div v-if="visible.length" class="card heat-card">
@@ -124,8 +140,9 @@ const heatLevel = (d) => {
             <div class="row small h-meta">
               <span class="streak" :class="{ hot: info(h).streak >= (info(h).unit === 'week' ? 2 : 3) }"><Flame :size="15" class="flame" /> {{ unitLabel(info(h).streak, info(h).unit) }}</span>
               <span class="faint"><Trophy :size="13" style="vertical-align: -2px" /> best {{ info(h).best }}</span>
+              <span v-if="h.days?.length && h.days.length < 7" class="chip tiny">{{ frequencyLabel(h.per_week, h.days) }}</span>
               <span v-if="info(h).unit === 'week'" class="chip tiny" :class="{ mint: info(h).weekDone >= info(h).target }">{{ info(h).weekDone }}/{{ info(h).target }} this week</span>
-              <span v-else class="chip tiny">Every day</span>
+              <span v-else-if="!h.days?.length || h.days.length === 7" class="chip tiny">Every day</span>
               <span v-if="info(h).graceUsed" class="chip mint tiny" :title="info(h).unit === 'week' ? 'A missed week was forgiven' : 'A missed day was forgiven'">grace used</span>
               <span v-if="data.goalMap[h.goal_id]" class="chip tiny">{{ data.goalMap[h.goal_id].title }}</span>
             </div>
@@ -177,9 +194,14 @@ const heatLevel = (d) => {
       </div>
       <div class="field"><label>How often</label>
         <div class="freq">
-          <button v-for="n in FREQS" :key="n" type="button" class="freq-opt" :class="{ active: form.per_week === n }" @click="form.per_week = n">{{ n === 7 ? 'Daily' : n + '×' }}</button>
+          <button v-for="n in FREQS" :key="n" type="button" class="freq-opt" :class="{ active: form.per_week === n }" @click="pickFreq(n)">{{ n === 7 ? 'Daily' : n + '×' }}</button>
         </div>
-        <span class="tiny faint">{{ frequencyLabel(form.per_week) }}{{ form.per_week < 7 ? ' · any days you like, Monday to Sunday. Streaks count weeks you hit the target.' : '' }}</span>
+      </div>
+      <div class="field"><label>On which days <span class="faint">(optional)</span></label>
+        <div class="freq">
+          <button v-for="(d, i) in WEEKDAYS" :key="d" type="button" class="freq-opt day-opt" :class="{ active: form.days?.includes(i) }" @click="toggleDay(i)">{{ d }}</button>
+        </div>
+        <span class="tiny faint">{{ freqHint }}{{ !form.days?.length && form.per_week < 7 ? ' Pick days to have it show up only on those days.' : '' }}</span>
       </div>
       <div class="field"><label>Colour</label>
         <div class="row" style="gap: 8px"><button v-for="c in COLORS" :key="c" class="swatch" :class="{ active: form.color === c }" :style="{ background: c }" @click="form.color = c"></button></div>
@@ -234,6 +256,7 @@ const heatLevel = (d) => {
 .freq { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .freq-opt { padding: 8px 0; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; font-size: 13px; cursor: pointer; transition: all 0.2s; }
 .freq-opt:hover { border-color: var(--border-strong); }
+.day-opt { font-size: 12px; }
 .freq-opt.active { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .preview { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; background: color-mix(in srgb, var(--c) 12%, var(--surface)); transition: background 0.4s; }
 .pv-icon { width: 44px; height: 44px; border-radius: 14px; background: var(--c); display: grid; place-items: center; font-size: 22px; transition: background 0.4s, transform 0.4s var(--ease-spring); }

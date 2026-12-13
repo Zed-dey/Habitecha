@@ -42,7 +42,7 @@ const upcoming = computed(() => {
 const steps = computed(() => data.stepsByDay[t] || 0);
 const water = computed(() => data.waterByDay[t] || 0);
 // Weekly habits that already hit this week's target drop out of today's count.
-const habitsDue = computed(() => data.activeHabits.filter((h) => habitDue(data.checksByHabit[h.id] || [], t, h.per_week)));
+const habitsDue = computed(() => data.activeHabits.filter((h) => habitDue(data.checksByHabit[h.id] || [], t, h.per_week, h.days)));
 const habitsDone = computed(() => habitsDue.value.filter((h) => data.checkSet.has(`${h.id}|${t}`)).length);
 const focusToday = computed(() => todayFocus.value);
 const todayFocus = ref(0);
@@ -83,7 +83,10 @@ async function toggleHabit(h, e) {
   }
 }
 const streakOf = (h) => habitStreak(data.checksByHabit[h.id] || [], t, h.per_week);
-const habitOrder = computed(() => [...data.activeHabits].sort((a, b) => habitDue(data.checksByHabit[b.id] || [], t, b.per_week) - habitDue(data.checksByHabit[a.id] || [], t, a.per_week)));
+const isDue = (h) => habitDue(data.checksByHabit[h.id] || [], t, h.per_week, h.days);
+const showRest = ref(false);
+const restHabits = computed(() => data.activeHabits.filter((h) => !isDue(h)));
+const habitOrder = computed(() => [...habitsDue.value, ...(showRest.value ? restHabits.value : [])]);
 </script>
 
 <template>
@@ -182,12 +185,14 @@ const habitOrder = computed(() => [...data.activeHabits].sort((a, b) => habitDue
       <section class="card span-2" style="--i: 4">
         <div class="card-title"><span class="icon-bubble mint"><Sparkles :size="17" /></span> Habits <span class="spacer"></span><router-link to="/habits" class="small">All habits</router-link></div>
         <div v-if="data.activeHabits.length" class="habit-pills">
-          <button v-for="h in habitOrder" :key="h.id" class="habit-pill" :class="{ on: data.checkSet.has(`${h.id}|${t}`), rest: !habitDue(data.checksByHabit[h.id] || [], t, h.per_week) }" :style="{ '--c': h.color }" @click="toggleHabit(h, $event)">
+          <button v-for="h in habitOrder" :key="h.id" class="habit-pill" :class="{ on: data.checkSet.has(`${h.id}|${t}`), rest: !isDue(h) }" :style="{ '--c': h.color }" @click="toggleHabit(h, $event)">
             <span class="hp-icon">{{ h.icon }}</span>
             <span class="hp-title">{{ h.title }}</span>
             <span v-if="streakOf(h).unit === 'week'" class="hp-week">{{ streakOf(h).weekDone }}/{{ streakOf(h).target }} this week</span>
             <span v-if="streakOf(h).streak > 1" class="hp-streak"><Flame :size="12" />{{ streakOf(h).streak }}{{ streakOf(h).unit === 'week' ? 'w' : '' }}</span>
           </button>
+          <button v-if="restHabits.length" class="habit-pill more-pill" @click="showRest = !showRest">{{ showRest ? 'Hide' : `${restHabits.length} not due today` }}</button>
+          <p v-if="!habitsDue.length && !showRest" class="small faint nothing-due">Nothing due today.</p>
         </div>
         <div v-else class="empty compact-empty"><span class="emoji">🌱</span><p class="small">Add a habit to start a streak.</p><router-link to="/habits" class="btn soft sm" style="margin-top: 10px">Add habit</router-link></div>
       </section>
@@ -257,6 +262,8 @@ const habitOrder = computed(() => [...data.activeHabits].sort((a, b) => habitDue
 .habit-pill.on .hp-icon { background: var(--c); transform: rotate(360deg) scale(1.05); }
 .hp-week { font-size: 11.5px; font-weight: 600; color: var(--text-3); }
 .habit-pill.rest { opacity: 0.6; }
+.more-pill { border-style: dashed; color: var(--text-3); font-size: 13px; }
+.nothing-due { align-self: center; margin: 0; }
 .hp-streak { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--amber); font-weight: 620; }
 
 .insight { display: flex; flex-direction: column; gap: 8px; }

@@ -42,10 +42,19 @@ export default async function coreRoutes(app) {
   crud(app, {
     path: 'habits',
     table: 'habits',
-    fields: ['title', 'icon', 'color', 'goal_id', 'archived', 'per_week'],
+    fields: ['title', 'icon', 'color', 'goal_id', 'archived', 'per_week', 'days'],
     required: ['title'],
     refs: { goal_id: 'goals' },
     order: 'created_at ASC',
+    transform: (d) => {
+      // Fixed weekdays decide the weekly target; an empty list means "any day".
+      if ('days' in d) {
+        const days = Array.isArray(d.days) ? [...new Set(d.days.map(Number))].filter((n) => Number.isInteger(n) && n >= 0 && n <= 6).sort() : [];
+        d.days = days.length ? days : null;
+        if (days.length) d.per_week = days.length;
+      }
+      return d;
+    },
   });
 
   crud(app, {
