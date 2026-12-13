@@ -130,7 +130,7 @@ export default async function statsRoutes(app) {
       `SELECT ${localDay('started_at', '$4')} AS day, sum(actual_min) AS n FROM focus_sessions WHERE user_id = $1 AND ended_at IS NOT NULL AND ${localDay('started_at', '$4')} BETWEEN $2 AND $3 GROUP BY 1`,
     );
     const meetings = await rows(
-      `SELECT ${localDay('start_at', '$4')} AS day, sum(extract(epoch FROM (end_at - start_at)) / 60) AS n FROM events WHERE user_id = $1 AND kind = 'event' AND ${localDay('start_at', '$4')} BETWEEN $2 AND $3 GROUP BY 1`,
+      `SELECT ${localDay('start_at', '$4')} AS day, sum(extract(epoch FROM (end_at - start_at)) / 60) AS n FROM events WHERE user_id = $1 AND kind = 'event' AND repeat IS NULL AND ${localDay('start_at', '$4')} BETWEEN $2 AND $3 GROUP BY 1`,
     );
     const habitChecks = await rows(
       `SELECT hc.day, count(*) AS n FROM habit_checks hc JOIN habits h ON h.id = hc.habit_id WHERE h.user_id = $1 AND h.per_week = 7 AND hc.day BETWEEN $2 AND $3 GROUP BY 1`,

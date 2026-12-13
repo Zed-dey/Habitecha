@@ -9,6 +9,7 @@ import AppShell from './components/AppShell.vue';
 import Toasts from './components/Toasts.vue';
 import QuickAdd from './components/QuickAdd.vue';
 import LevelUp from './components/LevelUp.vue';
+import ScopeDialog from './components/ScopeDialog.vue';
 
 const app = useApp();
 const data = useData();
@@ -86,5 +87,6 @@ onUnmounted(() => {
 
   <QuickAdd v-if="app.authed" />
   <LevelUp />
+  <ScopeDialog />
   <Toasts />
 </template>

@@ -1,3 +1,4 @@
+import { expandSeries, SERIES_IN_RANGE } from '../recurrence.js';
 import crypto from 'node:crypto';
 import { q, one, many } from '../db.js';
 import { sendTo, isOnline } from '../realtime.js';
@@ -211,19 +212,20 @@ export default async function groupRoutes(app) {
     await requireMember(req.params.id, req.user.id);
     const { from, to } = req.query;
     if (!from || !to) throw httpError(400, 'from and to are required');
-    const events = await many(
-      `SELECT e.id, e.user_id, e.start_at, e.end_at, e.kind, gm.color, u.name AS member_name,
+    const cols = `e.id, e.user_id, e.start_at, e.end_at, e.kind, e.repeat, e.tz, gm.color, u.name AS member_name,
          CASE WHEN gm.busy_only AND e.user_id <> $4 THEN 'Busy' ELSE e.title END AS title,
-         (gm.busy_only AND e.user_id <> $4) AS busy
-       FROM events e
+         (gm.busy_only AND e.user_id <> $4) AS busy`;
+    const shared = `FROM events e
        JOIN group_members gm ON gm.user_id = e.user_id AND gm.group_id = $1
        JOIN users u ON u.id = e.user_id
-       WHERE e.start_at < $3 AND e.end_at > $2 AND NOT e.is_private
+       WHERE NOT e.is_private
          AND ((e.kind = 'event' AND gm.share_events) OR (e.kind = 'block' AND gm.share_blocks)
-           OR (e.kind = 'focus' AND gm.share_focus) OR (e.kind = 'workout' AND gm.share_workouts))
-       ORDER BY e.start_at`,
-      [req.params.id, from, to, req.user.id],
-    );
+           OR (e.kind = 'focus' AND gm.share_focus) OR (e.kind = 'workout' AND gm.share_workouts))`;
+    const params = [req.params.id, from, to, req.user.id];
+    const singles = await many(`SELECT ${cols} ${shared} AND e.repeat IS NULL AND e.start_at < $3 AND e.end_at > $2 ORDER BY e.start_at`, params);
+    const series = await many(`SELECT ${cols} ${shared} AND ${SERIES_IN_RANGE('e', '$2', '$3')}`, params);
+    const expanded = (await expandSeries(series, from, to)).map(({ pauses, repeat, tz, ...e }) => e);
+    const events = [...singles.map(({ repeat, tz, ...e }) => e), ...expanded].sort((a, b) => (a.start_at < b.start_at ? -1 : 1));
     const workouts = await many(
       `SELECT w.id, w.user_id, w.day, w.duration_min, gm.color, u.name AS member_name,
          CASE WHEN gm.busy_only AND w.user_id <> $4 THEN 'Workout' ELSE w.type END AS title

@@ -1,4 +1,5 @@
 <script setup>
+import { Repeat } from 'lucide-vue-next';
 import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { parseDay, localDate, today, fmtTime } from '../lib/date.js';
 
@@ -208,7 +209,7 @@ const fmtMin = (m) => fmtTime(new Date(2000, 0, 1, 0, m));
             <TransitionGroup name="ev">
               <div v-for="(item, i) in c.items" :key="item.ev.id" class="ev" :class="[item.ev.kind, { dragging: drag?.ev?.id === item.ev.id && drag.moved, busy: item.ev.busy, short: item.e - item.s < 40 }]"
                 :style="{ ...style(item), '--d': (ci * 3 + i) * 25 + 'ms' }" @pointerdown="onEvDown($event, item, c.day)">
-                <div class="ev-title">{{ item.ev.title }}</div>
+                <div class="ev-title"><Repeat v-if="item.ev.recurring || item.ev.series_id" :size="11" class="ev-rep" />{{ item.ev.title }}</div>
                 <div class="ev-time">{{ fmtMin(item.s) }} – {{ fmtMin(item.e) }}<template v-if="item.ev.member_name"> · {{ item.ev.member_name }}</template></div>
                 <div v-if="editable && !item.ev.readonly" class="resize" @pointerdown="onEvDown($event, item, c.day, true)"></div>
               </div>
@@ -282,4 +283,5 @@ const fmtMin = (m) => fmtTime(new Date(2000, 0, 1, 0, m));
 .now { position: absolute; left: 0; right: 0; height: 1.5px; background: var(--red); z-index: 5; pointer-events: none; transition: top 1s linear; }
 .now span { position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); animation: now-pulse 2s infinite; }
 @keyframes now-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--red) 50%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+.ev-rep { display: inline-block; vertical-align: -1px; margin-right: 3px; opacity: 0.7; }
 </style>

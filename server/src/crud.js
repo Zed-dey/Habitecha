@@ -10,9 +10,10 @@ import { changed } from './realtime.js';
  * opts.range     column used by ?from=&to= filters
  * opts.groups    notify group peers on change (calendar-visible data)
  * opts.after     async (row, req, { created, data }) run after a create or update
+ * opts.list      false to register your own GET route
  * opts.beforeDelete async (id, req) run before a row is deleted
  */
-export function crud(app, { path, table, fields, required = [], refs = {}, range, order = 'created_at DESC', groups = false, entity = table, limit = 2000, transform, after, beforeDelete }) {
+export function crud(app, { path, table, fields, required = [], refs = {}, range, order = 'created_at DESC', groups = false, entity = table, limit = 2000, transform, after, beforeDelete, list = true }) {
   const pick = (body) => {
     const out = {};
     for (const f of fields) if (body && Object.prototype.hasOwnProperty.call(body, f)) out[f] = body[f] === '' ? null : body[f];
@@ -32,7 +33,7 @@ export function crud(app, { path, table, fields, required = [], refs = {}, range
     }
   }
 
-  app.get(`/api/${path}`, { preHandler: app.auth }, async (req) => {
+  if (list) app.get(`/api/${path}`, { preHandler: app.auth }, async (req) => {
     const params = [req.user.id];
     let where = 'user_id = $1';
     if (range && req.query.from) {

@@ -13,6 +13,7 @@ export const useData = defineStore('data', {
     habits: [],
     checks: [], // {habit_id, day}
     events: [],
+    series: [], // repeating events (the series rows, with their pauses)
     eventRange: null, // {from, to} ISO
     workouts: [],
     steps: [],
@@ -108,7 +109,7 @@ export const useData = defineStore('data', {
       };
       try {
         if (entity === '*') {
-          const loadedKeys = Object.keys(this.loaded).filter((k) => k !== 'events');
+          const loadedKeys = Object.keys(this.loaded).filter((k) => k !== 'events' && k !== 'series');
           await Promise.all(loadedKeys.map((k) => this.load(k)));
           if (this.eventRange) await this.reloadEvents();
         } else if (entity === 'events') {
@@ -123,8 +124,34 @@ export const useData = defineStore('data', {
     },
 
     async reloadEvents() {
+      if (this.loaded.series) this.loadSeries().catch(() => {});
       if (!this.eventRange) return;
       this.events = await api.get(`/events?from=${encodeURIComponent(this.eventRange.from)}&to=${encodeURIComponent(this.eventRange.to)}`);
+    },
+
+    // ---------- repeating events ----------
+    async loadSeries() {
+      this.series = await api.get('/events/series');
+      this.loaded.series = true;
+    },
+    /** Edit an occurrence of a repeating event. scope: 'one' | 'following' | 'all' */
+    async saveOccurrence(ev, scope, patch) {
+      const row = await api.patch(`/events/${ev.series_id}/occurrences/${ev.occurrence}`, { scope, patch });
+      await this.reloadEvents();
+      return row;
+    },
+    async deleteOccurrence(ev, scope) {
+      await api.del(`/events/${ev.series_id}/occurrences/${ev.occurrence}?scope=${scope}`);
+      await this.reloadEvents();
+    },
+    async addPause(seriesId, body) {
+      const row = await api.post(`/events/${seriesId}/pauses`, body);
+      await this.reloadEvents();
+      return row;
+    },
+    async removePause(seriesId, pauseId) {
+      await api.del(`/events/${seriesId}/pauses/${pauseId}`);
+      await this.reloadEvents();
     },
 
     // ---------- generic CRUD ----------
@@ -164,6 +191,8 @@ export const useData = defineStore('data', {
       return removed;
     },
     afterChange(entity, body) {
+      // Repeating events are expanded by the server, so fetch the occurrences again.
+      if (entity === 'events' && body && 'repeat' in body) this.reloadEvents().catch(() => {});
       // The server blocks calendar time for tasks with a time (see syncTaskBlock).
       if (entity === 'tasks' && body && ['due_date', 'due_time', 'estimate_min', 'title'].some((k) => k in body)) this.reloadEvents().catch(() => {});
       if (['tasks', 'water', 'workouts', 'journal', 'reviews'].includes(entity)) useApp().loadStats().catch(() => {});

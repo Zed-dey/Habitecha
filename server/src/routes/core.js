@@ -2,6 +2,7 @@ import { crud } from '../crud.js';
 import { q, one, many } from '../db.js';
 import { changed } from '../realtime.js';
 import { addDays, today, tzOffset, localDay, ISO_DAY, httpError } from '../util.js';
+import { expandSeries, cleanRepeat, validZone, localParts, zonedTime, addDay, SERIES_IN_RANGE } from '../recurrence.js';
 
 export default async function coreRoutes(app) {
   const origin = (req) => req.headers['x-client-id'];
@@ -64,12 +65,154 @@ export default async function coreRoutes(app) {
   crud(app, {
     path: 'events',
     table: 'events',
-    fields: ['title', 'notes', 'start_at', 'end_at', 'kind', 'task_id', 'is_private'],
+    fields: ['title', 'notes', 'start_at', 'end_at', 'kind', 'task_id', 'is_private', 'repeat', 'tz'],
     required: ['title', 'start_at', 'end_at'],
     refs: { task_id: 'tasks' },
     range: 'start_at',
     order: 'start_at ASC',
     groups: true,
+    list: false,
+    transform: (d) => {
+      if ('tz' in d) d.tz = validZone(d.tz) || 'UTC';
+      if ('repeat' in d) d.repeat = cleanRepeat(d.repeat, d.start_at ? localParts(d.start_at, d.tz || 'UTC').day : null);
+      return d;
+    },
+  });
+
+  // ---------- Events: single events plus occurrences of repeating ones ----------
+  app.get('/api/events', { preHandler: app.auth }, async (req) => {
+    const from = req.query.from || new Date(Date.now() - 30 * 86400000).toISOString();
+    const to = req.query.to || new Date(Date.now() + 90 * 86400000).toISOString();
+    const singles = await many(
+      `SELECT * FROM events WHERE user_id = $1 AND repeat IS NULL AND start_at < $3 AND end_at > $2 ORDER BY start_at LIMIT 3000`,
+      [req.user.id, from, to],
+    );
+    const series = await many(`SELECT * FROM events e WHERE user_id = $1 AND ${SERIES_IN_RANGE('e', '$2', '$3')}`, [req.user.id, from, to]);
+    const all = [...singles, ...(await expandSeries(series, from, to))];
+    return all.sort((a, b) => (a.start_at < b.start_at ? -1 : 1));
+  });
+
+  /** Every repeating event with its pauses (for the calendar's "Repeating" list). */
+  app.get('/api/events/series', { preHandler: app.auth }, async (req) => {
+    const rows = await many(`SELECT * FROM events WHERE user_id = $1 AND repeat IS NOT NULL ORDER BY title`, [req.user.id]);
+    const pauses = await many(`SELECT id, event_id, from_day, to_day, note FROM event_pauses WHERE event_id = ANY($1) ORDER BY from_day`, [rows.map((r) => r.id)]);
+    return rows.map((r) => ({ ...r, pauses: pauses.filter((p) => p.event_id === r.id) }));
+  });
+
+  async function getSeries(id, userId) {
+    const s = await one('SELECT * FROM events WHERE id = $1 AND user_id = $2 AND repeat IS NOT NULL', [id, userId]);
+    if (!s) throw httpError(404, 'Repeating event not found');
+    return s;
+  }
+  const checkDay = (d) => {
+    if (!ISO_DAY.test(d || '')) throw httpError(400, 'Invalid day');
+    return d;
+  };
+  const EDITABLE = ['title', 'notes', 'kind', 'task_id', 'is_private'];
+
+  /**
+   * Change one occurrence of a series, that occurrence and the ones after it,
+   * or the whole series. body: { scope: 'one' | 'following' | 'all', patch }
+   */
+  app.patch('/api/events/:id/occurrences/:day', { preHandler: app.auth }, async (req) => {
+    const uid = req.user.id;
+    const s = await getSeries(req.params.id, uid);
+    const day = checkDay(req.params.day);
+    const scope = req.body?.scope || 'one';
+    const patch = req.body?.patch || {};
+    const tz = validZone(s.tz) || 'UTC';
+    const first = localParts(s.start_at, tz);
+    const dur = new Date(s.end_at) - new Date(s.start_at);
+    const fields = Object.fromEntries(EDITABLE.map((k) => [k, k in patch ? (patch[k] === '' ? null : patch[k]) : s[k]]));
+    const startAt = patch.start_at ? new Date(patch.start_at) : new Date(zonedTime(day, first.minutes, tz));
+    const endAt = patch.end_at ? new Date(patch.end_at) : new Date(startAt.getTime() + dur);
+    if (!(endAt > startAt)) throw httpError(400, 'The event must end after it starts');
+
+    if (scope === 'one') {
+      const row = await one(
+        `INSERT INTO events (user_id, title, notes, kind, task_id, is_private, start_at, end_at, series_id, occurrence)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+        [uid, fields.title, fields.notes, fields.kind, fields.task_id, fields.is_private, startAt, endAt, s.id, day],
+      );
+      await q('INSERT INTO event_skips (event_id, day) VALUES ($1, $2) ON CONFLICT DO NOTHING', [s.id, day]);
+      changed(uid, 'events', { groups: true });
+      return row;
+    }
+
+    const rule = 'repeat' in patch ? cleanRepeat(patch.repeat, localParts(startAt, tz).day) : s.repeat;
+    if (scope === 'all' || day <= first.day) {
+      // Keep the series' first day; take the new time of day and length.
+      const mins = localParts(startAt, tz).minutes;
+      const newStart = new Date(zonedTime(first.day, mins, tz));
+      const newEnd = new Date(newStart.getTime() + (endAt - startAt));
+      if (!rule) {
+        // "Doesn't repeat" for the whole series: keep only its first occurrence.
+        const row = await one(`UPDATE events SET title=$2, notes=$3, kind=$4, task_id=$5, is_private=$6, start_at=$7, end_at=$8, repeat=NULL WHERE id=$1 RETURNING *`,
+          [s.id, fields.title, fields.notes, fields.kind, fields.task_id, fields.is_private, newStart, newEnd]);
+        await q('DELETE FROM event_skips WHERE event_id = $1', [s.id]);
+        await q('DELETE FROM event_pauses WHERE event_id = $1', [s.id]);
+        changed(uid, 'events', { groups: true });
+        return row;
+      }
+      const row = await one(`UPDATE events SET title=$2, notes=$3, kind=$4, task_id=$5, is_private=$6, start_at=$7, end_at=$8, repeat=$9 WHERE id=$1 RETURNING *`,
+        [s.id, fields.title, fields.notes, fields.kind, fields.task_id, fields.is_private, newStart, newEnd, rule]);
+      changed(uid, 'events', { groups: true });
+      return row;
+    }
+
+    // This and following: end the old series the day before, start a new one here.
+    await q(`UPDATE events SET repeat = jsonb_set(repeat, '{until}', to_jsonb($2::text)) WHERE id = $1`, [s.id, addDay(day, -1)]);
+    const next = rule ? { ...rule, until: 'repeat' in patch ? rule.until : s.repeat.until } : null;
+    const row = await one(
+      `INSERT INTO events (user_id, title, notes, kind, task_id, is_private, start_at, end_at, repeat, tz)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+      [uid, fields.title, fields.notes, fields.kind, fields.task_id, fields.is_private, startAt, endAt, next, tz],
+    );
+    if (next) {
+      await q(`INSERT INTO event_pauses (event_id, from_day, to_day, note) SELECT $2, from_day, to_day, note FROM event_pauses WHERE event_id = $1 AND to_day >= $3`, [s.id, row.id, day]);
+      await q(`INSERT INTO event_skips (event_id, day) SELECT $2, day FROM event_skips WHERE event_id = $1 AND day >= $3`, [s.id, row.id, day]);
+      await q(`UPDATE events SET series_id = $2 WHERE series_id = $1 AND occurrence >= $3`, [s.id, row.id, day]);
+    }
+    changed(uid, 'events', { groups: true });
+    return row;
+  });
+
+  /** Remove one occurrence, it and the ones after it, or the whole series. ?scope= */
+  app.delete('/api/events/:id/occurrences/:day', { preHandler: app.auth }, async (req) => {
+    const uid = req.user.id;
+    const s = await getSeries(req.params.id, uid);
+    const day = checkDay(req.params.day);
+    const scope = req.query.scope || 'one';
+    const first = localParts(s.start_at, validZone(s.tz) || 'UTC').day;
+    if (scope === 'all' || (scope === 'following' && day <= first)) {
+      await q('DELETE FROM events WHERE id = $1', [s.id]);
+    } else if (scope === 'following') {
+      await q(`UPDATE events SET repeat = jsonb_set(repeat, '{until}', to_jsonb($2::text)) WHERE id = $1`, [s.id, addDay(day, -1)]);
+      await q('DELETE FROM events WHERE series_id = $1 AND occurrence >= $2', [s.id, day]);
+    } else {
+      await q('INSERT INTO event_skips (event_id, day) VALUES ($1, $2) ON CONFLICT DO NOTHING', [s.id, day]);
+    }
+    changed(uid, 'events', { groups: true });
+    return { ok: true };
+  });
+
+  /** Pause a repeating event between two days, e.g. while on leave. */
+  app.post('/api/events/:id/pauses', { preHandler: app.auth }, async (req) => {
+    const s = await getSeries(req.params.id, req.user.id);
+    const fromDay = checkDay(req.body?.from_day);
+    const toDay = checkDay(req.body?.to_day);
+    if (toDay < fromDay) throw httpError(400, 'The pause must end on or after the day it starts');
+    const row = await one('INSERT INTO event_pauses (event_id, from_day, to_day, note) VALUES ($1,$2,$3,$4) RETURNING id, event_id, from_day, to_day, note',
+      [s.id, fromDay, toDay, (req.body?.note || '').trim().slice(0, 120) || null]);
+    changed(req.user.id, 'events', { groups: true });
+    return row;
+  });
+  app.delete('/api/events/:id/pauses/:pid', { preHandler: app.auth }, async (req, reply) => {
+    const s = await getSeries(req.params.id, req.user.id);
+    const res = await q('DELETE FROM event_pauses WHERE id = $1 AND event_id = $2', [req.params.pid, s.id]);
+    if (!res.rowCount) return reply.code(404).send({ error: 'Not found' });
+    changed(req.user.id, 'events', { groups: true });
+    return { ok: true };
   });
 
   crud(app, {

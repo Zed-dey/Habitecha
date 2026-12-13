@@ -1,7 +1,9 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
-import { ChevronLeft, ChevronRight, GripVertical, Users, User, Plus, PanelRightClose, PanelRightOpen } from 'lucide-vue-next';
+import { ChevronLeft, ChevronRight, GripVertical, Users, User, Plus, PanelRightClose, PanelRightOpen, Repeat, PauseCircle } from 'lucide-vue-next';
+import { askScope } from '../lib/scope.js';
+import { describeRepeat, pauseState, shortDay } from '../lib/repeat.js';
 import { useApp } from '../stores/app.js';
 import { useData } from '../stores/data.js';
 import { api } from '../lib/api.js';
@@ -19,7 +21,10 @@ const route = useRoute();
 
 const isMobile = ref(window.innerWidth < 860);
 const onResize = () => (isMobile.value = window.innerWidth < 860);
-onMounted(() => window.addEventListener('resize', onResize));
+onMounted(() => {
+  window.addEventListener('resize', onResize);
+  data.loadSeries().catch(() => {});
+});
 onUnmounted(() => window.removeEventListener('resize', onResize));
 
 const mode = ref(window.innerWidth < 860 ? 'day' : 'week');
@@ -120,6 +125,12 @@ function onEdit(ev) {
 }
 async function onMove(ev, start, end) {
   try {
+    if (ev.recurring) {
+      const scope = await askScope('move');
+      if (!scope) return data.reloadEvents();
+      await data.saveOccurrence(ev, scope, { start_at: start.toISOString(), end_at: end.toISOString() });
+      return;
+    }
     await data.update('events', ev.id, { start_at: start.toISOString(), end_at: end.toISOString() });
   } catch (e) { app.error(e); }
 }
@@ -151,6 +162,13 @@ const durationOptions = (task) => {
 async function setDuration(task, min) {
   try { await data.update('tasks', task.id, { estimate_min: min }); } catch (e) { app.error(e); }
 }
+const fmtClock = (d) => new Date(d).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+const seriesList = computed(() => data.series.map((sr) => ({
+  ...sr,
+  rule: describeRepeat(sr.repeat, localDate(new Date(sr.start_at))),
+  time: `${fmtClock(sr.start_at)} – ${fmtClock(sr.end_at)}`,
+  state: pauseState(sr.pauses),
+})));
 const unscheduled = computed(() => data.tasks.filter((x) => !x.done && !scheduledTaskIds.value.has(x.id)).sort((a, b) => (a.due_date || '9999') .localeCompare(b.due_date || '9999')));
 const modes = computed(() => [{ value: 'day', label: 'Day' }, { value: '3day', label: '3 days' }, ...(isMobile.value ? [] : [{ value: 'week', label: 'Week' }]), { value: 'month', label: 'Month' }]);
 </script>
@@ -222,6 +240,18 @@ const modes = computed(() => [{ value: 'day', label: 'Day' }, { value: '3day', l
             </div>
           </TransitionGroup>
           <p v-if="!unscheduled.length" class="small faint">Every task has a slot. 🙌</p>
+
+          <div class="card-title series-title"><Repeat :size="16" /> Repeating <span class="chip">{{ data.series.length }}</span></div>
+          <p v-if="!data.series.length" class="tiny faint">Set "Repeat" on an event, or quick add "work 8am-4pm every sun-thu".</p>
+          <TransitionGroup name="list" tag="div" class="col drag-list">
+            <button v-for="sr in seriesList" :key="sr.id" class="series-row" :class="{ paused: sr.state?.now }" @click="onEdit(sr)">
+              <div class="dt-title">{{ sr.title }}</div>
+              <div class="tiny faint">{{ sr.rule }} · {{ sr.time }}</div>
+              <div v-if="sr.state" class="tiny pause-chip" :class="{ now: sr.state.now }">
+                <PauseCircle :size="12" /> {{ sr.state.now ? `Paused until ${shortDay(sr.state.pause.to_day)}` : `Pausing ${shortDay(sr.state.pause.from_day)} – ${shortDay(sr.state.pause.to_day)}` }}
+              </div>
+            </button>
+          </TransitionGroup>
         </aside>
       </Transition>
     </div>
@@ -247,6 +277,12 @@ const modes = computed(() => [{ value: 'day', label: 'Day' }, { value: '3day', l
 .embedded .cal-card { height: 640px; }
 .task-panel { height: calc(100vh - 190px); min-height: 520px; overflow-y: auto; padding: 16px; }
 .drag-list { position: relative; gap: 6px; }
+.series-title { margin-top: 22px; display: flex; align-items: center; gap: 8px; }
+.series-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; width: 100%; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid transparent; cursor: pointer; transition: border-color 0.2s, background 0.2s, transform 0.25s var(--ease-out); }
+.series-row:hover { border-color: var(--border-strong); background: var(--surface); transform: translateX(-3px); }
+.series-row.paused .dt-title { color: var(--text-3); }
+.pause-chip { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; color: var(--text-2); font-weight: 600; }
+.pause-chip.now { color: var(--amber); }
 .drag-task { display: flex; gap: 8px; align-items: center; padding: 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid transparent; cursor: grab; transition: all 0.25s var(--ease-out); }
 .drag-task:hover { border-color: var(--primary); transform: translateX(-3px); background: var(--surface); box-shadow: var(--shadow-sm); }
 .drag-task:active { cursor: grabbing; transform: scale(0.97) rotate(-1deg); }

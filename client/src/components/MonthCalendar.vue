@@ -1,4 +1,5 @@
 <script setup>
+import { Repeat } from 'lucide-vue-next';
 /**
  * Month grid (Monday-first). Shows up to a few events per day with "+N more";
  * click a day to open it in day view, the hover "+" adds an event, click an
@@ -71,7 +72,7 @@ function createOn(day) {
           <template v-else>
             <button v-for="ev in (byDay[d] || []).slice(0, MAX)" :key="ev.id" class="m-ev" :class="{ busy: ev.busy, solid: ev.allDay }" :style="{ '--c': colorOf(ev) }"
               :title="ev.title" @click.stop="ev.allDay ? emit('pick-day', d) : emit('edit', ev)">
-              <span class="m-dot"></span><span v-if="time(ev)" class="m-time">{{ time(ev) }}</span><span class="m-title">{{ ev.title }}</span>
+              <span class="m-dot"></span><span v-if="time(ev)" class="m-time">{{ time(ev) }}</span><span class="m-title">{{ ev.title }}</span><Repeat v-if="ev.recurring || ev.series_id" :size="10" class="m-rep" />
             </button>
             <button v-if="(byDay[d] || []).length > MAX" class="m-more" @click.stop="emit('pick-day', d)">+{{ byDay[d].length - MAX }} more</button>
           </template>
@@ -112,4 +113,5 @@ function createOn(day) {
 .compact .m-day { align-items: center; padding: 4px 2px; }
 .compact .m-num { align-self: center; }
 @keyframes cell-in { from { opacity: 0; transform: translateY(6px); } }
+.m-rep { flex-shrink: 0; opacity: 0.55; margin-left: auto; }
 </style>

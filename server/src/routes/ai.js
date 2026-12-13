@@ -1,3 +1,4 @@
+import { expandSeries, SERIES_IN_RANGE } from '../recurrence.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { one, many } from '../db.js';
 import { reviewFacts } from './core.js';
@@ -95,10 +96,12 @@ export default async function aiRoutes(app) {
     const windowEnd = new Date(req.body?.window_end || Date.now() + 8 * 3600000).getTime();
     if (windowEnd <= windowStart) return { message: 'The working day is over. Rest up!', blocks: [], source: 'built-in' };
 
-    const events = await many(
-      `SELECT title, start_at, end_at, kind, task_id FROM events WHERE user_id = $1 AND start_at < $3 AND end_at > $2 ORDER BY start_at`,
-      [uid, new Date(windowStart).toISOString(), new Date(windowEnd).toISOString()],
-    );
+    const range = [uid, new Date(windowStart).toISOString(), new Date(windowEnd).toISOString()];
+    const series = await many(`SELECT * FROM events e WHERE user_id = $1 AND ${SERIES_IN_RANGE('e', '$2', '$3')}`, range);
+    const events = [
+      ...(await many(`SELECT title, start_at, end_at, kind, task_id FROM events WHERE user_id = $1 AND repeat IS NULL AND start_at < $3 AND end_at > $2`, range)),
+      ...(await expandSeries(series, range[1], range[2])),
+    ].sort((a, b) => (a.start_at < b.start_at ? -1 : 1));
     const scheduled = new Set(events.map((e) => e.task_id).filter(Boolean));
     const open = await many(
       `SELECT id, title, estimate_min, due_date, top3_date, priority FROM tasks WHERE user_id = $1 AND NOT done

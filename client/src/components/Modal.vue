@@ -1,16 +1,21 @@
 <script setup>
 import { onMounted, onUnmounted } from 'vue';
 import { X } from 'lucide-vue-next';
-const props = defineProps({ open: Boolean, title: String, width: { type: Number, default: 480 } });
+// `top` keeps a modal above any other open one (e.g. a question asked from inside an editor).
+const props = defineProps({ open: Boolean, title: String, width: { type: Number, default: 480 }, top: Boolean });
 const emit = defineEmits(['close']);
-const onKey = (e) => e.key === 'Escape' && props.open && emit('close');
+const onKey = (e) => {
+  if (e.key !== 'Escape' || !props.open) return;
+  if (!props.top && document.querySelector('.modal-wrap.top')) return; // the modal on top handles it
+  emit('close');
+};
 onMounted(() => window.addEventListener('keydown', onKey));
 onUnmounted(() => window.removeEventListener('keydown', onKey));
 </script>
 <template>
   <Teleport to="body">
     <Transition name="modal">
-      <div v-if="open" class="modal-wrap" @mousedown.self="emit('close')">
+      <div v-if="open" class="modal-wrap" :class="{ top }" @mousedown.self="emit('close')">
         <div class="modal card" :style="{ maxWidth: width + 'px' }" role="dialog" aria-modal="true">
           <div class="modal-head">
             <h2>{{ title }}</h2>
@@ -51,4 +56,5 @@ onUnmounted(() => window.removeEventListener('keydown', onKey));
   .modal-enter-active .modal { animation: sheet-in 0.5s var(--ease-out); }
   @keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
 }
+.modal-wrap.top { z-index: 120; }
 </style>
