@@ -1,16 +1,17 @@
 <script setup>
-import { Coffee, GlassWater, Milk } from '../lib/icons.js';
 import { ref, computed, onMounted } from 'vue';
 import { Footprints, Droplets, Dumbbell, Smartphone, Plus, Trash2, Pencil, Check, Flame, Route } from 'lucide-vue-next';
 import { useApp } from '../stores/app.js';
 import { useData } from '../stores/data.js';
-import { today, addDays, range, parseDay, relDay, fmtTime, fmtDuration } from '../lib/date.js';
+import { today, addDays, range, parseDay, relDay, fmtTime, fmtDuration, fmtLongDate } from '../lib/date.js';
 import { confettiFrom } from '../lib/confetti.js';
 import ProgressRing from '../components/ProgressRing.vue';
 import CountUp from '../components/CountUp.vue';
 import BarChart from '../components/BarChart.vue';
 import WaterGlass from '../components/WaterGlass.vue';
 import Modal from '../components/Modal.vue';
+import WaterControls from '../components/WaterControls.vue';
+import WeightCard from '../components/WeightCard.vue';
 
 const app = useApp();
 const data = useData();
@@ -45,7 +46,7 @@ const stepBars = computed(() => range(addDays(t, -13), t).map((d) => ({
   label: parseDay(d).toLocaleDateString(undefined, { weekday: 'narrow' }),
   value: data.stepsByDay[d] || 0,
   highlight: d === t,
-  tip: `${relDay(d)}: ${(data.stepsByDay[d] || 0).toLocaleString()}`,
+  tip: `${fmtLongDate(d)}: ${(data.stepsByDay[d] || 0).toLocaleString()}`,
 })));
 const stepAvg = computed(() => Math.round(stepBars.value.slice(-7).reduce((s, b) => s + b.value, 0) / 7));
 
@@ -53,19 +54,6 @@ const stepAvg = computed(() => Math.round(stepBars.value.slice(-7).reduce((s, b)
 const waterGoal = computed(() => app.user?.water_goal_ml || 2000);
 const waterToday = computed(() => data.waterByDay[t] || 0);
 const waterLog = computed(() => data.water.filter((w) => w.day === t).sort((a, b) => b.created_at.localeCompare(a.created_at)));
-const customMl = ref('');
-async function addWater(ml, e) {
-  if (!ml) return;
-  const before = waterToday.value;
-  try {
-    await data.create('water', { day: t, ml: Number(ml) });
-    customMl.value = '';
-    if (before < waterGoal.value && before + Number(ml) >= waterGoal.value) {
-      confettiFrom(e?.currentTarget, { count: 60 });
-      app.toast('Hydration goal reached!', 'success', { icon: '💧' });
-    }
-  } catch (err) { app.error(err); }
-}
 const waterBars = computed(() => range(addDays(t, -6), t).map((d) => ({
   label: parseDay(d).toLocaleDateString(undefined, { weekday: 'narrow' }),
   value: data.waterByDay[d] || 0, highlight: d === t, tip: `${((data.waterByDay[d] || 0) / 1000).toFixed(2)} L`,
@@ -123,7 +111,7 @@ const recent = computed(() => data.workouts.slice(0, 10));
             <Transition name="fade" mode="out-in">
               <div v-if="editingSteps" key="e" class="col" style="gap: 6px">
                 <select class="select sm-sel" v-model="stepDay" @change="stepInput = data.stepsByDay[stepDay] || ''">
-                  <option v-for="d in range(addDays(t, -6), t).reverse()" :key="d" :value="d">{{ relDay(d) }}</option>
+                  <option v-for="d in range(addDays(t, -30), t).reverse()" :key="d" :value="d">{{ fmtLongDate(d) }}</option>
                 </select>
                 <div class="row" style="gap: 6px">
                   <input class="input" type="number" min="0" v-model="stepInput" placeholder="Steps" @keydown.enter="saveSteps" />
@@ -140,36 +128,32 @@ const recent = computed(() => data.workouts.slice(0, 10));
 
       <!-- Water -->
       <section class="card" style="--i: 1">
-        <div class="card-title"><span class="icon-bubble blue"><Droplets :size="17" /></span> Water</div>
+        <div class="card-title"><span class="icon-bubble water-bubble"><Droplets :size="17" /></span> Water</div>
         <div class="water-main">
           <WaterGlass :ml="waterToday" :goal="waterGoal" :size="110">
             <div class="col" style="gap: 0; align-items: center"><span class="nums">{{ (waterToday / 1000).toFixed(1) }}L</span><span class="tiny" style="font-weight: 700; color: var(--text-2)">of {{ (waterGoal / 1000).toFixed(1) }}L</span></div>
           </WaterGlass>
           <div class="col water-side">
-            <div class="water-btns">
-              <button class="wbtn" @click="addWater(150, $event)"><Coffee class="we" :size="20" :stroke-width="1.6" /><span class="bold">Cup</span><span class="tiny faint">150 ml</span></button>
-              <button class="wbtn" @click="addWater(250, $event)"><GlassWater class="we" :size="20" :stroke-width="1.6" /><span class="bold">Glass</span><span class="tiny faint">250 ml</span></button>
-              <button class="wbtn" @click="addWater(500, $event)"><Milk class="we" :size="20" :stroke-width="1.6" /><span class="bold">Bottle</span><span class="tiny faint">500 ml</span></button>
-            </div>
-            <div class="row" style="gap: 6px">
-              <input class="input" type="number" min="1" v-model="customMl" placeholder="Custom ml" @keydown.enter="addWater(customMl, $event)" />
-              <button class="btn icon" @click="addWater(customMl, $event)"><Plus :size="17" /></button>
-            </div>
+            <WaterControls :day="t" />
+            <router-link to="/settings#goals" class="tiny faint">Change glass and bottle sizes</router-link>
           </div>
         </div>
         <TransitionGroup name="list" tag="div" class="water-log">
           <div v-for="w in waterLog.slice(0, 6)" :key="w.id" class="wl-row">
-            <Droplets :size="13" class="drop" /> <span class="bold small">{{ w.ml }} ml</span>
+            <Droplets :size="13" class="drop" /> <span class="bold small" :class="{ removed: w.ml < 0 }">{{ w.ml > 0 ? '+' : '−' }}{{ Math.abs(w.ml) }} ml</span>
             <span class="tiny faint">{{ fmtTime(w.created_at) }}</span>
             <span class="spacer"></span>
             <button class="btn icon sm ghost" @click="data.remove('water', w.id).catch(app.error)"><Trash2 :size="14" /></button>
           </div>
         </TransitionGroup>
-        <BarChart :data="waterBars" :goal="waterGoal" :height="100" color="var(--blue)" goal-color="var(--text-3)" :format="(v) => (v / 1000).toFixed(1) + 'L'" />
+        <BarChart :data="waterBars" :goal="waterGoal" :height="100" color="var(--water)" goal-color="var(--text-3)" :format="(v) => (v / 1000).toFixed(1) + 'L'" />
       </section>
 
+      <!-- Weight -->
+      <WeightCard class="span-2" style="--i: 2" />
+
       <!-- Workouts -->
-      <section class="card span-2" style="--i: 2">
+      <section class="card span-2" style="--i: 3">
         <div class="card-title"><span class="icon-bubble pink"><Dumbbell :size="17" /></span> Exercise <span class="spacer"></span><span class="chip pink"><Flame :size="12" />{{ fmtDuration(weekMinutes) }} this week</span></div>
         <TransitionGroup name="list" tag="div" class="workouts">
           <div v-for="w in recent" :key="w.id" class="workout">
@@ -219,7 +203,9 @@ const recent = computed(() => data.workouts.slice(0, 10));
 .wbtn:hover .we { transform: rotate(-8deg); }
 .water-log { position: relative; display: flex; flex-direction: column; margin-bottom: 14px; }
 .wl-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
-.drop { color: var(--blue); }
+.drop { color: var(--water); }
+.removed { color: var(--text-3); }
+.water-bubble { background: color-mix(in srgb, var(--water) 12%, var(--surface)); color: var(--water); }
 .workouts { position: relative; display: flex; flex-direction: column; gap: 8px; }
 .workout { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); flex-wrap: wrap; }
 .w-emoji { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-size: 20px; background: var(--surface); border: 1px solid var(--border); }

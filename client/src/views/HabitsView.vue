@@ -4,7 +4,7 @@ import { Plus, Flame, Trophy, MoreHorizontal, Archive, Trash2, Pencil, ShieldChe
 import { useApp } from '../stores/app.js';
 import { useData } from '../stores/data.js';
 import { today, addDays, range, parseDay } from '../lib/date.js';
-import { forgivingStreak } from '../lib/streak.js';
+import { habitStreak, bestStreak, dueToday, completionRate, frequencyLabel } from '../lib/streak.js';
 import { confettiFrom } from '../lib/confetti.js';
 import Modal from '../components/Modal.vue';
 import ProgressRing from '../components/ProgressRing.vue';
@@ -23,12 +23,12 @@ const form = ref({});
 const editingId = ref(null);
 function openNew() {
   editingId.value = null;
-  form.value = { title: '', icon: '✨', color: COLORS[data.habits.length % COLORS.length], goal_id: '' };
+  form.value = { title: '', icon: '✨', color: COLORS[data.habits.length % COLORS.length], goal_id: '', per_week: 7 };
   modalOpen.value = true;
 }
 function openEdit(h) {
   editingId.value = h.id;
-  form.value = { title: h.title, icon: h.icon, color: h.color, goal_id: h.goal_id || '' };
+  form.value = { title: h.title, icon: h.icon, color: h.color, goal_id: h.goal_id || '', per_week: h.per_week || 7 };
   modalOpen.value = true;
   menu.value = null;
 }
@@ -51,22 +51,26 @@ async function remove(h) {
   try { await data.remove('habits', h.id); } catch (e) { app.error(e); }
 }
 
+const FREQS = [7, 6, 5, 4, 3, 2, 1];
 const info = (h) => {
   const list = data.checksByHabit[h.id] || [];
-  const { streak, graceUsed } = forgivingStreak(list, t);
-  const best = app.stats?.streaks?.[h.id]?.best || streak;
-  const last30 = range(addDays(t, -29), t).filter((d) => list.includes(d)).length;
-  return { streak, graceUsed, best: Math.max(best, streak), rate: last30 / 30 };
+  const s = habitStreak(list, t, h.per_week);
+  const best = Math.max(s.streak, bestStreak(list, h.per_week));
+  return { ...s, best, rate: completionRate(list, t, h.per_week) };
 };
+const unitLabel = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
 async function toggle(h, day, e) {
   try {
     const on = await data.toggleHabit(h.id, day);
-    if (on && day === t) {
-      const { streak } = forgivingStreak(data.checksByHabit[h.id] || [], t);
-      if (streak >= 3 && (streak % 7 === 0 || streak === 3)) {
+    if (on) {
+      const s = habitStreak(data.checksByHabit[h.id] || [], t, h.per_week);
+      if (s.unit === 'week' && day >= addDays(t, -6) && s.weekDone === s.target) {
         confettiFrom(e.currentTarget);
-        app.toast(`${streak}-day streak! Keep it going.`, 'success', { icon: '🔥' });
+        app.toast(`Weekly target hit for ${h.title}: ${unitLabel(s.streak, 'week')} in a row.`, 'success', { icon: '🔥' });
+      } else if (s.unit === 'day' && day === t && s.streak >= 3 && (s.streak % 7 === 0 || s.streak === 3)) {
+        confettiFrom(e.currentTarget);
+        app.toast(`${s.streak}-day streak! Keep it going.`, 'success', { icon: '🔥' });
       }
     }
   } catch (err) { app.error(err); }
@@ -74,12 +78,15 @@ async function toggle(h, day, e) {
 const visible = computed(() => data.habits.filter((h) => !h.archived));
 const archived = computed(() => data.habits.filter((h) => h.archived));
 const showArchived = ref(false);
-const todayDone = computed(() => visible.value.filter((h) => data.checkSet.has(`${h.id}|${t}`)).length);
+const dueNow = computed(() => visible.value.filter((h) => dueToday(data.checksByHabit[h.id] || [], t, h.per_week)));
+const todayDone = computed(() => dueNow.value.filter((h) => data.checkSet.has(`${h.id}|${t}`)).length);
 const dayLetter = (d) => parseDay(d).toLocaleDateString(undefined, { weekday: 'narrow' });
+// Heat map: share of check-ins on a day, relative to daily habits (weekly ones only add).
 const heatLevel = (d) => {
   if (!visible.value.length) return 0;
   const n = visible.value.filter((h) => data.checkSet.has(`${h.id}|${d}`)).length;
-  return Math.ceil((n / visible.value.length) * 4);
+  const base = Math.max(1, visible.value.filter((h) => (h.per_week || 7) === 7).length);
+  return Math.min(4, Math.ceil((n / base) * 4));
 };
 </script>
 
@@ -87,7 +94,7 @@ const heatLevel = (d) => {
   <div class="page">
     <header class="page-head">
       <div>
-        <div class="eyebrow">{{ todayDone }} of {{ visible.length }} done today</div>
+        <div class="eyebrow">{{ todayDone }} of {{ dueNow.length }} due today done</div>
         <h1>Habits</h1>
       </div>
       <span class="spacer"></span>
@@ -96,7 +103,7 @@ const heatLevel = (d) => {
 
     <div class="card grace-note">
       <ShieldCheck :size="18" />
-      <span class="small">Streaks are forgiving: one missed day a week won't break them. Life happens.</span>
+      <span class="small">Streaks are forgiving. Daily habits can miss one day a week; weekly habits count in weeks and can miss one week a month.</span>
     </div>
 
     <div v-if="visible.length" class="card heat-card">
@@ -115,9 +122,11 @@ const heatLevel = (d) => {
           <div class="h-info">
             <h3>{{ h.title }}</h3>
             <div class="row small h-meta">
-              <span class="streak" :class="{ hot: info(h).streak >= 3 }"><Flame :size="15" class="flame" /> {{ info(h).streak }} day{{ info(h).streak === 1 ? '' : 's' }}</span>
+              <span class="streak" :class="{ hot: info(h).streak >= (info(h).unit === 'week' ? 2 : 3) }"><Flame :size="15" class="flame" /> {{ unitLabel(info(h).streak, info(h).unit) }}</span>
               <span class="faint"><Trophy :size="13" style="vertical-align: -2px" /> best {{ info(h).best }}</span>
-              <span v-if="info(h).graceUsed" class="chip mint tiny" title="A missed day was forgiven">grace used</span>
+              <span v-if="info(h).unit === 'week'" class="chip tiny" :class="{ mint: info(h).weekDone >= info(h).target }">{{ info(h).weekDone }}/{{ info(h).target }} this week</span>
+              <span v-else class="chip tiny">Every day</span>
+              <span v-if="info(h).graceUsed" class="chip mint tiny" :title="info(h).unit === 'week' ? 'A missed week was forgiven' : 'A missed day was forgiven'">grace used</span>
               <span v-if="data.goalMap[h.goal_id]" class="chip tiny">{{ data.goalMap[h.goal_id].title }}</span>
             </div>
           </div>
@@ -147,7 +156,7 @@ const heatLevel = (d) => {
     <div v-if="!visible.length" class="empty card">
       <span class="emoji">🌱</span>
       <h3>Small habits, big change</h3>
-      <p class="small">Start with one tiny habit you can do every day.</p>
+      <p class="small">Start with one tiny habit: every day, or just a couple of times a week.</p>
       <button class="btn primary" style="margin-top: 14px" @click="openNew"><Plus :size="16" /> Add your first habit</button>
     </div>
 
@@ -165,6 +174,12 @@ const heatLevel = (d) => {
       <div class="field"><label>Name</label><input class="input" v-model="form.title" placeholder="e.g. Read 10 pages" @keydown.enter="save" /></div>
       <div class="field"><label>Icon</label>
         <div class="emoji-grid"><button v-for="e in EMOJIS" :key="e" class="emo" :class="{ active: form.icon === e }" @click="form.icon = e">{{ e }}</button></div>
+      </div>
+      <div class="field"><label>How often</label>
+        <div class="freq">
+          <button v-for="n in FREQS" :key="n" type="button" class="freq-opt" :class="{ active: form.per_week === n }" @click="form.per_week = n">{{ n === 7 ? 'Daily' : n + '×' }}</button>
+        </div>
+        <span class="tiny faint">{{ frequencyLabel(form.per_week) }}{{ form.per_week < 7 ? ' · any days you like, Monday to Sunday. Streaks count weeks you hit the target.' : '' }}</span>
       </div>
       <div class="field"><label>Colour</label>
         <div class="row" style="gap: 8px"><button v-for="c in COLORS" :key="c" class="swatch" :class="{ active: form.color === c }" :style="{ background: c }" @click="form.color = c"></button></div>
@@ -216,6 +231,10 @@ const heatLevel = (d) => {
 .menu button.danger { color: var(--red); }
 .archived { margin-top: 24px; }
 .arch-row { padding: 12px 16px; }
+.freq { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.freq-opt { padding: 8px 0; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; font-size: 13px; cursor: pointer; transition: all 0.2s; }
+.freq-opt:hover { border-color: var(--border-strong); }
+.freq-opt.active { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .preview { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; background: color-mix(in srgb, var(--c) 12%, var(--surface)); transition: background 0.4s; }
 .pv-icon { width: 44px; height: 44px; border-radius: 14px; background: var(--c); display: grid; place-items: center; font-size: 22px; transition: background 0.4s, transform 0.4s var(--ease-spring); }
 .emoji-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }

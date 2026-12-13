@@ -7,6 +7,7 @@ import { useData } from '../stores/data.js';
 import { api } from '../lib/api.js';
 import { today, addDays, startOfWeek, range, parseDay, relDay, fmtDuration, localDate } from '../lib/date.js';
 import WeekCalendar from '../components/WeekCalendar.vue';
+import MonthCalendar from '../components/MonthCalendar.vue';
 import EventEditor from '../components/EventEditor.vue';
 import Segmented from '../components/Segmented.vue';
 import Avatar from '../components/Avatar.vue';
@@ -26,15 +27,33 @@ const anchor = ref(today());
 const source = ref(props.groupId || route.query.group || 'me');
 const showTasks = ref(!props.embedded);
 
+// First and last day of the month containing the anchor, padded to whole Monday-Sunday weeks.
+const monthDays = computed(() => {
+  const a = parseDay(anchor.value);
+  const first = localDate(new Date(a.getFullYear(), a.getMonth(), 1));
+  const last = localDate(new Date(a.getFullYear(), a.getMonth() + 1, 0));
+  return range(startOfWeek(first), addDays(startOfWeek(last), 6));
+});
 const days = computed(() => {
+  if (mode.value === 'month') return monthDays.value;
   if (mode.value === 'day') return [anchor.value];
   if (mode.value === '3day') return range(anchor.value, addDays(anchor.value, 2));
   const s = startOfWeek(anchor.value);
   return range(s, addDays(s, 6));
 });
 const step = computed(() => ({ day: 1, '3day': 3, week: 7 })[mode.value]);
-const move = (n) => (anchor.value = addDays(anchor.value, n * step.value));
+function move(n) {
+  if (mode.value === 'month') {
+    const a = parseDay(anchor.value);
+    anchor.value = localDate(new Date(a.getFullYear(), a.getMonth() + n, 1));
+  } else anchor.value = addDays(anchor.value, n * step.value);
+}
+function pickDay(d) {
+  anchor.value = d;
+  mode.value = 'day';
+}
 const title = computed(() => {
+  if (mode.value === 'month') return parseDay(anchor.value).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   const a = parseDay(days.value[0]);
   const b = parseDay(days.value[days.value.length - 1]);
   if (days.value.length === 1) return a.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
@@ -125,7 +144,7 @@ async function quickSchedule(task) {
 
 const scheduledTaskIds = computed(() => new Set(data.events.filter((e) => e.task_id && new Date(e.end_at) > Date.now()).map((e) => e.task_id)));
 const unscheduled = computed(() => data.tasks.filter((x) => !x.done && !scheduledTaskIds.value.has(x.id)).sort((a, b) => (a.due_date || '9999') .localeCompare(b.due_date || '9999')));
-const modes = computed(() => [{ value: 'day', label: 'Day' }, { value: '3day', label: '3 days' }, ...(isMobile.value ? [] : [{ value: 'week', label: 'Week' }])]);
+const modes = computed(() => [{ value: 'day', label: 'Day' }, { value: '3day', label: '3 days' }, ...(isMobile.value ? [] : [{ value: 'week', label: 'Week' }]), { value: 'month', label: 'Month' }]);
 </script>
 
 <template>
@@ -166,9 +185,13 @@ const modes = computed(() => [{ value: 'day', label: 'Day' }, { value: '3day', l
     </Transition>
 
     <div class="cal-layout" :class="{ 'with-tasks': showTasks && source === 'me' }">
-      <div class="card cal-card">
-        <WeekCalendar :days="days" :events="events" :all-day="allDay" :editable="source === 'me'"
-          @create="onCreate" @edit="onEdit" @move="onMove" @drop-task="onDropTask" />
+      <div class="card cal-card" :class="{ 'month-mode': mode === 'month' }">
+        <Transition name="fade" mode="out-in">
+          <MonthCalendar v-if="mode === 'month'" :key="'m' + days[0]" :days="days" :month="parseDay(anchor).getMonth()" :events="events" :all-day="allDay"
+            :editable="source === 'me'" :compact="isMobile" @pick-day="pickDay" @edit="onEdit" @create="onCreate" />
+          <WeekCalendar v-else key="w" :days="days" :events="events" :all-day="allDay" :editable="source === 'me'"
+            @create="onCreate" @edit="onEdit" @move="onMove" @drop-task="onDropTask" />
+        </Transition>
       </div>
       <Transition name="panel">
         <aside v-if="showTasks && source === 'me'" class="card task-panel">
@@ -205,6 +228,7 @@ const modes = computed(() => [{ value: 'day', label: 'Day' }, { value: '3day', l
 .member-chip.off { opacity: 0.4; border-color: var(--border); background: var(--surface); filter: grayscale(1); }
 .cal-layout { display: grid; grid-template-columns: 1fr; gap: 16px; transition: grid-template-columns 0.5s var(--ease-out); }
 .cal-layout.with-tasks { grid-template-columns: 1fr 280px; }
+.cal-card.month-mode { padding: 14px 6px 6px; }
 .cal-card { padding: 14px 10px 0 4px; height: calc(100vh - 190px); min-height: 520px; overflow: hidden; }
 .embedded .cal-card { height: 640px; }
 .task-panel { height: calc(100vh - 190px); min-height: 520px; overflow-y: auto; padding: 16px; }

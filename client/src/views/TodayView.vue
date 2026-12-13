@@ -7,7 +7,8 @@ import { useApp } from '../stores/app.js';
 import { useData } from '../stores/data.js';
 import { api } from '../lib/api.js';
 import { today, greeting, fmtTime, fmtDay, fmtDuration } from '../lib/date.js';
-import { forgivingStreak } from '../lib/streak.js';
+import { habitStreak, dueToday as habitDue } from '../lib/streak.js';
+import WaterControls from '../components/WaterControls.vue';
 import TaskItem from '../components/TaskItem.vue';
 import TaskEditor from '../components/TaskEditor.vue';
 import ProgressRing from '../components/ProgressRing.vue';
@@ -40,7 +41,9 @@ const upcoming = computed(() => {
 });
 const steps = computed(() => data.stepsByDay[t] || 0);
 const water = computed(() => data.waterByDay[t] || 0);
-const habitsDone = computed(() => data.activeHabits.filter((h) => data.checkSet.has(`${h.id}|${t}`)).length);
+// Weekly habits that already hit this week's target drop out of today's count.
+const habitsDue = computed(() => data.activeHabits.filter((h) => habitDue(data.checksByHabit[h.id] || [], t, h.per_week)));
+const habitsDone = computed(() => habitsDue.value.filter((h) => data.checkSet.has(`${h.id}|${t}`)).length);
 const focusToday = computed(() => todayFocus.value);
 const todayFocus = ref(0);
 const insight = ref(null);
@@ -59,37 +62,28 @@ const rings = computed(() => [
   { key: 'steps', label: 'Steps', icon: Footprints, value: steps.value, goal: app.user?.step_goal || 8000, grad: ['var(--mint)'], fmt: (v) => v.toLocaleString(), to: '/health' },
   { key: 'water', label: 'Water', icon: Droplets, value: water.value, goal: app.user?.water_goal_ml || 2000, grad: ['var(--blue)'], fmt: (v) => `${(v / 1000).toFixed(1)}L`, to: '/health' },
   { key: 'focus', label: 'Focus', icon: Timer, value: focusToday.value, goal: 120, grad: ['var(--violet)'], fmt: (v) => fmtDuration(v), to: '/focus' },
-  { key: 'habits', label: 'Habits', icon: Sparkles, value: habitsDone.value, goal: Math.max(1, data.activeHabits.length), grad: ['var(--amber)'], fmt: (v) => `${v}/${data.activeHabits.length}`, to: '/habits' },
+  { key: 'habits', label: 'Habits', icon: Sparkles, value: habitsDone.value, goal: Math.max(1, habitsDue.value.length), grad: ['var(--amber)'], fmt: (v) => `${v}/${habitsDue.value.length}`, to: '/habits' },
 ]);
 
-async function addWater(ml, e) {
-  try {
-    const before = water.value;
-    await data.create('water', { day: t, ml });
-    const goal = app.user?.water_goal_ml || 2000;
-    if (before < goal && before + ml >= goal) {
-      confettiFrom(e.currentTarget, { count: 60 });
-      app.toast('Water goal reached!', 'success', { icon: '💧' });
-    }
-  } catch (err) {
-    app.error(err);
-  }
-}
 async function toggleHabit(h, e) {
   try {
     const on = await data.toggleHabit(h.id, t);
     if (on) {
-      const { streak } = forgivingStreak(data.checksByHabit[h.id] || [], t);
-      if (streak > 1 && streak % 7 === 0) {
+      const s = habitStreak(data.checksByHabit[h.id] || [], t, h.per_week);
+      if (s.unit === 'week' && s.weekDone === s.target) {
         confettiFrom(e.currentTarget);
-        app.toast(`${streak}-day streak on ${h.title}!`, 'success', { icon: '🔥' });
+        app.toast(`${h.title}: weekly target hit.`, 'success', { icon: '🔥' });
+      } else if (s.unit === 'day' && s.streak > 1 && s.streak % 7 === 0) {
+        confettiFrom(e.currentTarget);
+        app.toast(`${s.streak}-day streak on ${h.title}!`, 'success', { icon: '🔥' });
       }
     }
   } catch (err) {
     app.error(err);
   }
 }
-const streakOf = (h) => forgivingStreak(data.checksByHabit[h.id] || [], t).streak;
+const streakOf = (h) => habitStreak(data.checksByHabit[h.id] || [], t, h.per_week);
+const habitOrder = computed(() => [...data.activeHabits].sort((a, b) => habitDue(data.checksByHabit[b.id] || [], t, b.per_week) - habitDue(data.checksByHabit[a.id] || [], t, a.per_week)));
 </script>
 
 <template>
@@ -174,15 +168,12 @@ const streakOf = (h) => forgivingStreak(data.checksByHabit[h.id] || [], t).strea
 
       <!-- Water quick add -->
       <section class="card water-card" style="--i: 3">
-        <div class="card-title"><span class="icon-bubble blue"><Droplets :size="17" /></span> Hydration</div>
+        <div class="card-title"><span class="icon-bubble water-bubble"><Droplets :size="17" /></span> Hydration</div>
         <div class="row water-row">
-          <WaterGlass :ml="water" :goal="app.user?.water_goal_ml" :size="78" />
-          <div class="col" style="gap: 8px; flex: 1">
+          <WaterGlass :ml="water" :goal="app.user?.water_goal_ml" :size="70" />
+          <div class="col" style="gap: 10px; flex: 1; min-width: 0">
             <div class="water-num"><CountUp :value="water" /> <span class="faint small">/ {{ (app.user?.water_goal_ml || 2000).toLocaleString() }} ml</span></div>
-            <div class="row" style="gap: 6px">
-              <button class="btn sm soft" @click="addWater(250, $event)">+ Glass</button>
-              <button class="btn sm soft" @click="addWater(500, $event)">+ Bottle</button>
-            </div>
+            <WaterControls :day="t" />
           </div>
         </div>
       </section>
@@ -191,10 +182,11 @@ const streakOf = (h) => forgivingStreak(data.checksByHabit[h.id] || [], t).strea
       <section class="card span-2" style="--i: 4">
         <div class="card-title"><span class="icon-bubble mint"><Sparkles :size="17" /></span> Habits <span class="spacer"></span><router-link to="/habits" class="small">All habits</router-link></div>
         <div v-if="data.activeHabits.length" class="habit-pills">
-          <button v-for="h in data.activeHabits" :key="h.id" class="habit-pill" :class="{ on: data.checkSet.has(`${h.id}|${t}`) }" :style="{ '--c': h.color }" @click="toggleHabit(h, $event)">
+          <button v-for="h in habitOrder" :key="h.id" class="habit-pill" :class="{ on: data.checkSet.has(`${h.id}|${t}`), rest: !habitDue(data.checksByHabit[h.id] || [], t, h.per_week) }" :style="{ '--c': h.color }" @click="toggleHabit(h, $event)">
             <span class="hp-icon">{{ h.icon }}</span>
             <span class="hp-title">{{ h.title }}</span>
-            <span v-if="streakOf(h) > 1" class="hp-streak"><Flame :size="12" />{{ streakOf(h) }}</span>
+            <span v-if="streakOf(h).unit === 'week'" class="hp-week">{{ streakOf(h).weekDone }}/{{ streakOf(h).target }} this week</span>
+            <span v-if="streakOf(h).streak > 1" class="hp-streak"><Flame :size="12" />{{ streakOf(h).streak }}{{ streakOf(h).unit === 'week' ? 'w' : '' }}</span>
           </button>
         </div>
         <div v-else class="empty compact-empty"><span class="emoji">🌱</span><p class="small">Add a habit to start a streak.</p><router-link to="/habits" class="btn soft sm" style="margin-top: 10px">Add habit</router-link></div>
@@ -251,8 +243,10 @@ const streakOf = (h) => forgivingStreak(data.checksByHabit[h.id] || [], t).strea
 .ring-item:hover { transform: translateY(-4px); background: var(--surface-2); }
 .ring-val { margin-top: 8px; font-size: 15px; }
 
-.water-row { gap: 16px; }
-.water-num { font-size: 22px; font-weight: 650; }
+.water-row { gap: 16px; align-items: center; }
+.water-bubble { background: color-mix(in srgb, var(--water) 12%, var(--surface)); color: var(--water); }
+.water-num { font-size: 22px; font-weight: 650; color: var(--water); }
+.water-num .faint { color: var(--text-3); }
 
 .habit-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .habit-pill { display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 99px; border: 1.5px solid var(--border-strong); background: var(--surface); cursor: pointer; font-weight: 650; font-size: 14px; transition: all 0.35s var(--ease-spring); }
@@ -261,6 +255,8 @@ const streakOf = (h) => forgivingStreak(data.checksByHabit[h.id] || [], t).strea
 .hp-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); font-size: 16px; transition: transform 0.5s var(--ease-spring), background 0.3s; }
 .habit-pill.on { background: color-mix(in srgb, var(--c) 14%, var(--surface)); border-color: var(--c); color: color-mix(in srgb, var(--c) 70%, var(--text)); }
 .habit-pill.on .hp-icon { background: var(--c); transform: rotate(360deg) scale(1.05); }
+.hp-week { font-size: 11.5px; font-weight: 600; color: var(--text-3); }
+.habit-pill.rest { opacity: 0.6; }
 .hp-streak { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--amber); font-weight: 620; }
 
 .insight { display: flex; flex-direction: column; gap: 8px; }

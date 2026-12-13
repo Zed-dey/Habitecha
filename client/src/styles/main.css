@@ -17,6 +17,7 @@
   --cyan: #3f8f9c;
   --red: #c4544d;
   --blue: #5579b8;
+  --water: #3b86d6;
 
   /* Ink is the primary: buttons, active states, focus */
   --primary: #1c1b19;
@@ -68,6 +69,7 @@
   --cyan: #5ea6b2;
   --red: #d46b64;
   --blue: #7395cc;
+  --water: #5ea2e8;
 
   --primary: #ecebe7;
   --on-primary: #161614;

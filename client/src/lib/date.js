@@ -69,3 +69,14 @@ export function at(day, h, m = 0) {
 export function isoAt(day, h, m = 0) {
   return at(day, h, m).toISOString();
 }
+
+export function ordinal(n) {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+/** "December 1st, 2026" */
+export function fmtLongDate(day) {
+  const d = parseDay(day);
+  return `${d.toLocaleDateString('en-US', { month: 'long' })} ${ordinal(d.getDate())}, ${d.getFullYear()}`;
+}

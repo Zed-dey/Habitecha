@@ -17,6 +17,7 @@ export const useData = defineStore('data', {
     workouts: [],
     steps: [],
     water: [],
+    weights: [], // {day, kg}
     focus: [],
     journal: [],
     reviews: [],
@@ -67,6 +68,7 @@ export const useData = defineStore('data', {
         workouts: () => api.get(`/workouts?from=${addDays(t, -120)}`),
         steps: () => api.get(`/steps?from=${addDays(t, -90)}`),
         water: () => api.get(`/water?from=${addDays(t, -60)}`),
+        weights: () => api.get(`/weights?from=${addDays(t, -730)}`),
         focus: () => api.get(`/focus?from=${addDays(t, -60)}`),
         journal: () => api.get('/journal'),
         reviews: () => api.get('/reviews'),
@@ -101,7 +103,7 @@ export const useData = defineStore('data', {
     async refresh(entity) {
       const map = {
         tasks: ['tasks'], goals: ['goals'], habits: ['habits'], habit_checks: ['checks'], workouts: ['workouts'],
-        steps: ['steps'], water: ['water'], focus: ['focus'], journal: ['journal'], reviews: ['reviews'],
+        steps: ['steps'], water: ['water'], weights: ['weights'], focus: ['focus'], journal: ['journal'], reviews: ['reviews'],
         groups: ['groups', 'invites'],
       };
       try {
@@ -189,6 +191,27 @@ export const useData = defineStore('data', {
       if (i >= 0) this.steps[i] = row;
       else this.steps.push(row);
       useApp().loadStats().catch(() => {});
+    },
+    async setWeight(day, kg) {
+      const row = await api.put(`/weights/${day}`, { kg });
+      const i = this.weights.findIndex((w) => w.day === day);
+      if (i >= 0) this.weights[i] = row;
+      else this.weights = [...this.weights, row].sort((a, b) => a.day.localeCompare(b.day));
+      return row;
+    },
+    async removeWeight(day) {
+      const before = this.weights;
+      this.weights = this.weights.filter((w) => w.day !== day);
+      try { await api.del(`/weights/${day}`); } catch (e) { this.weights = before; throw e; }
+    },
+    async removeFocus(id) {
+      const before = this.focus;
+      this.focus = this.focus.filter((f) => f.id !== id);
+      try {
+        await api.del(`/focus/${id}`);
+        useApp().loadStats().catch(() => {});
+        await this.reloadEvents(); // its calendar block is gone too
+      } catch (e) { this.focus = before; throw e; }
     },
     async savePlan(top3) {
       await api.post(`/plan/${today()}`, { top3 });

@@ -131,6 +131,22 @@ export default async function demoRoutes(app) {
         uid, at(t, 9, 30), at(t, 9, 45), at(t, 14, 0), at(t, 15, 0), at(addDays(t, 1), 11, 0), at(addDays(t, 1), 11, 45),
       ]);
       await c.query(`INSERT INTO steps (user_id, day, steps, source) VALUES ($1,$2,4312,'manual') ON CONFLICT DO NOTHING`, [uid, t]);
+
+      // A twice-a-week habit: Tuesdays and Saturdays, one week missed (forgiven).
+      const runHabit = (await c.query(`INSERT INTO habits (user_id, title, icon, color, goal_id, per_week) VALUES ($1,'Long run','🏃','#5579b8',$2,2) RETURNING id`, [uid, g1])).rows[0].id;
+      for (let i = 41; i >= 1; i--) {
+        const day = addDays(t, -i);
+        const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
+        if ((dow === 2 || dow === 6) && !(i >= 15 && i <= 21)) await c.query('INSERT INTO habit_checks (habit_id, day) VALUES ($1,$2)', [runHabit, day]);
+      }
+
+      // Weight every few days, drifting down; height only if the user hasn't set one.
+      let kg = 82.4;
+      for (let i = 60; i >= 0; i -= 2 + Math.floor(rnd() * 2)) {
+        kg = Math.max(60, kg - 0.06 + (rnd() - 0.5) * 0.5);
+        await c.query('INSERT INTO weights (user_id, day, kg) VALUES ($1,$2,$3) ON CONFLICT (user_id, day) DO UPDATE SET kg = EXCLUDED.kg', [uid, addDays(t, -i), Math.round(kg * 10) / 10]);
+      }
+      await c.query('UPDATE users SET height_cm = 178 WHERE id = $1 AND height_cm IS NULL', [uid]);
       for (let g = 0; g < 3; g++) await c.query('INSERT INTO water (user_id, day, ml) VALUES ($1,$2,250)', [uid, t]);
       await c.query('COMMIT');
     } catch (e) {
@@ -145,7 +161,7 @@ export default async function demoRoutes(app) {
 
   app.post('/api/demo/reset', { preHandler: app.auth }, async (req) => {
     const uid = req.user.id;
-    for (const tbl of ['events', 'tasks', 'habits', 'goals', 'workouts', 'steps', 'water', 'focus_sessions', 'distractions', 'day_plans', 'reviews', 'journal']) {
+    for (const tbl of ['events', 'tasks', 'habits', 'goals', 'workouts', 'steps', 'water', 'weights', 'focus_sessions', 'distractions', 'day_plans', 'reviews', 'journal']) {
       await pool.query(`DELETE FROM ${tbl} WHERE user_id = $1`, [uid]);
     }
     changed(uid, '*', { groups: true });

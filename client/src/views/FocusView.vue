@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { Play, Pause, Square, Zap, Coffee, MessageCircleWarning, Check, Target, X } from 'lucide-vue-next';
+import { Play, Pause, Square, Zap, Coffee, MessageCircleWarning, Check, Target, X, Trash2 } from 'lucide-vue-next';
 import { useApp } from '../stores/app.js';
 import { useData } from '../stores/data.js';
 import { useFocus } from '../stores/focus.js';
@@ -74,6 +74,13 @@ async function logDistraction(note) {
 }
 
 const history = computed(() => data.focus.filter((f) => f.ended_at).slice(0, 12));
+async function removeSession(s) {
+  if (!confirm(`Delete this ${fmtDuration(s.actual_min)} session${s.task_title ? ` on “${s.task_title}”` : ''}? Its calendar block and distraction notes go too.`)) return;
+  try {
+    await data.removeFocus(s.id);
+    app.toast('Session deleted', 'info');
+  } catch (e) { app.error(e); }
+}
 const week = computed(() => {
   const out = [];
   for (let i = 6; i >= 0; i--) {
@@ -177,6 +184,7 @@ const estimateCompare = computed(() => {
                 <div class="tiny faint">{{ relDay(localDate(new Date(s.started_at))) }} · {{ fmtTime(s.started_at) }}<template v-if="s.distraction_count"> · {{ s.distraction_count }} distraction{{ s.distraction_count > 1 ? 's' : '' }}</template></div>
               </div>
               <span class="chip" :class="s.completed ? 'mint' : ''">{{ fmtDuration(s.actual_min) }}</span>
+              <button class="btn icon sm ghost del" title="Delete session" @click="removeSession(s)"><Trash2 :size="14" /></button>
             </div>
           </TransitionGroup>
           <p v-if="!history.length" class="small faint">Your sessions will appear here.</p>
@@ -233,4 +241,7 @@ input[type='range'] { padding: 8px 0; accent-color: var(--primary); background: 
 .h-dot.ok { background: var(--mint); }
 .h-body { flex: 1; min-width: 0; }
 @media (max-width: 960px) { .focus-grid { grid-template-columns: 1fr; } }
+.hist-row .del { opacity: 0; transition: opacity 0.2s; }
+.hist-row:hover .del, .hist-row .del:focus-visible { opacity: 1; }
+@media (hover: none) { .hist-row .del { opacity: 1; } }
 </style>

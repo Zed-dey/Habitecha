@@ -43,9 +43,11 @@ export async function build() {
   });
 
   app.setErrorHandler((err, req, reply) => {
-    const code = err.statusCode || 500;
+    // Postgres: check_violation / invalid_text_representation / numeric out of range -> bad input
+    const pgBadInput = ['23514', '22P02', '22003'].includes(err.code);
+    const code = err.statusCode || (pgBadInput ? 400 : 500);
     if (code >= 500) req.log.error(err);
-    reply.code(code).send({ error: code >= 500 ? 'Something went wrong on our side' : err.message });
+    reply.code(code).send({ error: code >= 500 ? 'Something went wrong on our side' : pgBadInput ? 'That value is out of range' : err.message });
   });
 
   app.get('/api/health', async () => ({ ok: true }));

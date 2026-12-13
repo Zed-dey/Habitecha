@@ -17,14 +17,14 @@ const COLORS = ['#7069c9', '#c2667f', '#4f9a6e', '#c98a2e', '#3f8f9c', '#c4544d'
 const profile = ref({});
 const resetProfile = () => {
   const u = app.user;
-  profile.value = { name: u.name, color: u.color, step_goal: u.step_goal, water_goal_ml: u.water_goal_ml, focus_minutes: u.focus_minutes, break_minutes: u.break_minutes };
+  profile.value = { name: u.name, color: u.color, step_goal: u.step_goal, water_goal_ml: u.water_goal_ml, focus_minutes: u.focus_minutes, break_minutes: u.break_minutes, glass_ml: u.glass_ml || 250, bottle_ml: u.bottle_ml || 500 };
 };
 resetProfile();
 const saving = ref(false);
 async function saveProfile() {
   saving.value = true;
   try {
-    await app.updateMe({ ...profile.value, step_goal: Number(profile.value.step_goal), water_goal_ml: Number(profile.value.water_goal_ml), focus_minutes: Number(profile.value.focus_minutes), break_minutes: Number(profile.value.break_minutes) });
+    await app.updateMe({ ...profile.value, step_goal: Number(profile.value.step_goal), water_goal_ml: Number(profile.value.water_goal_ml), focus_minutes: Number(profile.value.focus_minutes), break_minutes: Number(profile.value.break_minutes), glass_ml: Number(profile.value.glass_ml), bottle_ml: Number(profile.value.bottle_ml) });
     app.toast('Settings saved', 'success');
     app.loadStats();
   } catch (e) { app.error(e); } finally { saving.value = false; }
@@ -123,11 +123,13 @@ const fmtSync = (meta) => (meta?.last_sync ? `Last synced ${relDay(localDate(new
         <p class="tiny faint" style="margin-top: 10px">{{ app.user.email }}</p>
       </section>
 
-      <section class="card" style="--i: 1">
+      <section id="goals" class="card" style="--i: 1">
         <div class="card-title"><span class="icon-bubble"><Target :size="17" /></span> Daily goals &amp; timer</div>
         <div class="grid-2">
           <div class="field"><label>Step goal</label><input class="input" type="number" min="0" step="500" v-model="profile.step_goal" /></div>
           <div class="field"><label>Water goal (ml)</label><input class="input" type="number" min="0" step="250" v-model="profile.water_goal_ml" /></div>
+          <div class="field"><label>A glass is (ml)</label><input class="input" type="number" min="50" max="2000" step="10" v-model="profile.glass_ml" /></div>
+          <div class="field"><label>A bottle is (ml)</label><input class="input" type="number" min="100" max="3000" step="50" v-model="profile.bottle_ml" /></div>
           <div class="field"><label>Focus length (min)</label><input class="input" type="number" min="5" max="180" v-model="profile.focus_minutes" /></div>
           <div class="field"><label>Break length (min)</label><input class="input" type="number" min="1" max="60" v-model="profile.break_minutes" /></div>
         </div>

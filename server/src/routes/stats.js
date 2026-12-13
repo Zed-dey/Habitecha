@@ -1,30 +1,8 @@
 import { one, many } from '../db.js';
 import { addDays, today, tzOffset, localDay, dayRange, weekStart } from '../util.js';
+import { habitStreak, bestStreak } from '../streak.js';
 
-// ---------- Streaks ----------
-/**
- * Forgiving streak: one missed day per rolling 7 days is forgiven, as long as the
- * day before it was checked. Today being unchecked never breaks a streak.
- */
-export function forgivingStreak(checkedDays, todayStr) {
-  const set = checkedDays instanceof Set ? checkedDays : new Set(checkedDays);
-  let d = set.has(todayStr) ? todayStr : addDays(todayStr, -1);
-  let streak = 0;
-  let lastGrace = null; // index (in walked days) of the last forgiven miss
-  let walked = 0;
-  for (let guard = 0; guard < 2000; guard++) {
-    if (set.has(d)) {
-      streak++;
-    } else {
-      const graceOk = (lastGrace === null || walked - lastGrace >= 7) && set.has(addDays(d, -1));
-      if (!graceOk) break;
-      lastGrace = walked;
-    }
-    walked++;
-    d = addDays(d, -1);
-  }
-  return streak;
-}
+// Streaks live in ../streak.js (shared with the client).
 
 // ---------- XP ----------
 export const XP = { task: 10, habit: 5, focusPerMin: 0.6, stepGoal: 10, waterGoal: 5, review: 20, workout: 15, journal: 5, plan: 10 };
@@ -101,18 +79,18 @@ export default async function statsRoutes(app) {
     const lastWk = await xpBetween(uid, addDays(weekStart(t), -7), addDays(weekStart(t), -1), off);
 
     const checks = await many(
-      `SELECT hc.habit_id, hc.day FROM habit_checks hc JOIN habits h ON h.id = hc.habit_id WHERE h.user_id = $1 ORDER BY hc.day`,
+      `SELECT hc.habit_id, hc.day, h.per_week FROM habit_checks hc JOIN habits h ON h.id = hc.habit_id WHERE h.user_id = $1 ORDER BY hc.day`,
       [uid],
     );
     const byHabit = {};
-    for (const c of checks) (byHabit[c.habit_id] ||= []).push(c.day);
+    for (const c of checks) (byHabit[c.habit_id] ||= { perWeek: c.per_week, days: [] }).days.push(c.day);
     const streaks = {};
-    let best = 0;
-    for (const [hid, days] of Object.entries(byHabit)) {
-      const cur = forgivingStreak(days, t);
-      const b = Math.max(cur, longestRun(days));
-      streaks[hid] = { current: cur, best: b };
-      best = Math.max(best, b);
+    let best = 0; // in days, for badges: a week-long streak of a weekly habit counts as 7 days
+    for (const [hid, { perWeek, days }] of Object.entries(byHabit)) {
+      const cur = habitStreak(days, t, perWeek);
+      const b = Math.max(cur.streak, bestStreak(days, perWeek));
+      streaks[hid] = { current: cur.streak, best: b, unit: cur.unit };
+      best = Math.max(best, cur.unit === 'week' ? b * 7 : b);
     }
 
     const extra = await one(
@@ -155,9 +133,10 @@ export default async function statsRoutes(app) {
       `SELECT ${localDay('start_at', '$4')} AS day, sum(extract(epoch FROM (end_at - start_at)) / 60) AS n FROM events WHERE user_id = $1 AND kind = 'event' AND ${localDay('start_at', '$4')} BETWEEN $2 AND $3 GROUP BY 1`,
     );
     const habitChecks = await rows(
-      `SELECT hc.day, count(*) AS n FROM habit_checks hc JOIN habits h ON h.id = hc.habit_id WHERE h.user_id = $1 AND hc.day BETWEEN $2 AND $3 GROUP BY 1`,
+      `SELECT hc.day, count(*) AS n FROM habit_checks hc JOIN habits h ON h.id = hc.habit_id WHERE h.user_id = $1 AND h.per_week = 7 AND hc.day BETWEEN $2 AND $3 GROUP BY 1`,
     );
-    const habitCount = (await one('SELECT count(*) AS n FROM habits WHERE user_id = $1 AND NOT archived', [uid])).n;
+    // Daily completion rate only makes sense for daily habits.
+    const habitCount = (await one('SELECT count(*) AS n FROM habits WHERE user_id = $1 AND NOT archived AND per_week = 7', [uid])).n;
     const water = await rows(`SELECT day, sum(ml) AS n FROM water WHERE user_id = $1 AND day BETWEEN $2 AND $3 GROUP BY 1`);
     const workouts = await rows(`SELECT day, sum(duration_min) AS n FROM workouts WHERE user_id = $1 AND day BETWEEN $2 AND $3 GROUP BY 1`);
     const distractions = await rows(
@@ -243,19 +222,4 @@ export default async function statsRoutes(app) {
 
     return { from, to: t, days: n, active_days: active.length, step_goal: user.step_goal, water_goal_ml: user.water_goal_ml, series, insights, by_dow: byDow };
   });
-}
-
-/** Longest forgiving run within a list of days. */
-function longestRun(days) {
-  const sorted = [...new Set(days)].sort();
-  if (!sorted.length) return 0;
-  const last = sorted[sorted.length - 1];
-  // Evaluate the forgiving streak ending at every checked day and keep the max.
-  let best = 0;
-  const set = new Set(sorted);
-  for (const d of sorted) {
-    if (set.has(addDays(d, 1)) || set.has(addDays(d, 2))) continue; // not the end of a run
-    best = Math.max(best, forgivingStreak(set, d));
-  }
-  return Math.max(best, forgivingStreak(set, last));
 }

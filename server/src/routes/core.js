@@ -42,7 +42,7 @@ export default async function coreRoutes(app) {
   crud(app, {
     path: 'habits',
     table: 'habits',
-    fields: ['title', 'icon', 'color', 'goal_id', 'archived'],
+    fields: ['title', 'icon', 'color', 'goal_id', 'archived', 'per_week'],
     required: ['title'],
     refs: { goal_id: 'goals' },
     order: 'created_at ASC',
@@ -121,6 +121,34 @@ export default async function coreRoutes(app) {
     return row;
   });
 
+  // ---------- Weight ----------
+  app.get('/api/weights', { preHandler: app.auth }, async (req) => {
+    const from = req.query.from || addDays(today(req), -365);
+    return many('SELECT day, kg FROM weights WHERE user_id = $1 AND day >= $2 ORDER BY day', [req.user.id, from]);
+  });
+
+  app.put('/api/weights/:day', { preHandler: app.auth }, async (req) => {
+    const { day } = req.params;
+    const kg = Math.round(Number(req.body?.kg) * 100) / 100;
+    if (!ISO_DAY.test(day) || !Number.isFinite(kg)) throw httpError(400, 'day and kg are required');
+    if (kg < 20 || kg > 400) throw httpError(400, 'Weight must be between 20 and 400 kg');
+    const row = await one(
+      `INSERT INTO weights (user_id, day, kg) VALUES ($1, $2, $3)
+       ON CONFLICT (user_id, day) DO UPDATE SET kg = EXCLUDED.kg, updated_at = now()
+       RETURNING day, kg`,
+      [req.user.id, day, kg],
+    );
+    changed(req.user.id, 'weights', { origin: origin(req) });
+    return row;
+  });
+
+  app.delete('/api/weights/:day', { preHandler: app.auth }, async (req) => {
+    if (!ISO_DAY.test(req.params.day)) throw httpError(400, 'Bad day');
+    await q('DELETE FROM weights WHERE user_id = $1 AND day = $2', [req.user.id, req.params.day]);
+    changed(req.user.id, 'weights', { origin: origin(req) });
+    return { ok: true };
+  });
+
   // ---------- Focus sessions ----------
   app.get('/api/focus', { preHandler: app.auth }, async (req) => {
     const from = req.query.from || addDays(today(req), -30);
@@ -181,6 +209,16 @@ export default async function coreRoutes(app) {
     const row = await one('INSERT INTO distractions (user_id, session_id, note) VALUES ($1, $2, $3) RETURNING *', [req.user.id, s.id, note]);
     changed(req.user.id, 'focus', { origin: origin(req) });
     return row;
+  });
+
+  // Delete a session, its distraction notes and the calendar block it created.
+  app.delete('/api/focus/:id', { preHandler: app.auth }, async (req) => {
+    const s = await one('DELETE FROM focus_sessions WHERE id = $1 AND user_id = $2 RETURNING event_id', [req.params.id, req.user.id]);
+    if (!s) throw httpError(404, 'Not found');
+    if (s.event_id) await q('DELETE FROM events WHERE id = $1 AND user_id = $2', [s.event_id, req.user.id]);
+    changed(req.user.id, 'focus', { origin: origin(req) });
+    if (s.event_id) changed(req.user.id, 'events', { groups: true, origin: origin(req) });
+    return { ok: true };
   });
 
   app.get('/api/distractions', { preHandler: app.auth }, async (req) => {
@@ -263,6 +301,7 @@ export async function reviewFacts(userId, from, to, offset = 0) {
   );
   const habits = await one(
     `SELECT (SELECT count(*) FROM habits WHERE user_id = $1 AND NOT archived) AS active,
+            (SELECT COALESCE(sum(per_week), 0) FROM habits WHERE user_id = $1 AND NOT archived) AS per_week_total,
             (SELECT count(*) FROM habit_checks hc JOIN habits h ON h.id = hc.habit_id WHERE h.user_id = $1 AND hc.day BETWEEN $2 AND $3) AS checks`,
     [userId, from, to],
   );
@@ -280,7 +319,8 @@ export async function reviewFacts(userId, from, to, offset = 0) {
     focus,
     steps,
     water_ml: water.ml,
-    habits: { ...habits, possible: habits.active * days },
+    // Expected check-ins: daily habits count every day, weekly ones their share of the week.
+    habits: { ...habits, possible: Math.round((habits.per_week_total * days) / 7) },
     workouts,
   };
 }
