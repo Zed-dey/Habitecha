@@ -29,8 +29,32 @@ const todaysEvents = computed(() => {
   return data.events.filter((e) => new Date(e.start_at).getTime() < end && new Date(e.end_at).getTime() > start && e.kind !== 'focus')
     .sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
 });
-const busyMin = computed(() => todaysEvents.value.reduce((s, e) => s + (new Date(e.end_at) - new Date(e.start_at)) / 60000, 0));
-const freeMin = computed(() => Math.max(0, 9 * 60 - busyMin.value));
+// The bar covers the whole day, midnight to midnight. Events are clipped to today
+// and overlaps counted once, so booked + free always adds up to 24 hours.
+const DAY_MIN = 24 * 60;
+const dayStart = at(t, 0).getTime();
+const clip = (e) => {
+  const s = Math.max(0, (new Date(e.start_at) - dayStart) / 60000);
+  const en = Math.min(DAY_MIN, (new Date(e.end_at) - dayStart) / 60000);
+  return [s, Math.max(s, en)];
+};
+const busyMin = computed(() => {
+  let total = 0;
+  let reach = 0;
+  for (const [s, e] of todaysEvents.value.map(clip).sort((a, b) => a[0] - b[0])) {
+    if (e > reach) total += e - Math.max(s, reach);
+    reach = Math.max(reach, e);
+  }
+  return total;
+});
+const freeMin = computed(() => Math.max(0, DAY_MIN - busyMin.value));
+const segStyle = (e) => {
+  const [s, en] = clip(e);
+  return { left: (s / DAY_MIN) * 100 + '%', width: Math.max(0.6, ((en - s) / DAY_MIN) * 100) + '%' };
+};
+const TICKS = [0, 3, 6, 9, 12, 15, 18, 21, 24];
+const tickLabel = (h) => (h % 12 === 0 ? 12 : h % 12) + (h < 12 || h === 24 ? 'am' : 'pm');
+const nowPct = computed(() => ((Date.now() - dayStart) / 60000 / DAY_MIN) * 100);
 
 const overdue = computed(() => data.tasks.filter((x) => !x.done && x.due_date && x.due_date < t));
 async function reschedule(task, day) {
@@ -122,12 +146,11 @@ function finish(n = 0) {
         <!-- Step 1 -->
         <section v-if="step === 0" key="0" class="card step-card">
           <h2>Here's the shape of today</h2>
-          <p class="muted">{{ todaysEvents.length ? `${todaysEvents.length} event${todaysEvents.length > 1 ? 's' : ''}, about ${fmtDuration(busyMin)} booked and ${fmtDuration(freeMin)} free in a 9-hour day.` : 'Your calendar is clear. Plenty of room for deep work.' }}</p>
+          <p class="muted">{{ todaysEvents.length ? `${todaysEvents.length} event${todaysEvents.length > 1 ? 's' : ''}, about ${fmtDuration(busyMin)} booked and ${fmtDuration(freeMin)} free in the day.` : 'Your calendar is clear. Plenty of room for deep work.' }}</p>
           <div class="day-bar">
-            <span v-for="e in todaysEvents" :key="e.id" class="seg" :class="e.kind"
-              :style="{ left: Math.max(0, ((new Date(e.start_at).getHours() * 60 + new Date(e.start_at).getMinutes() - 7 * 60) / (15 * 60)) * 100) + '%', width: Math.max(1.5, ((new Date(e.end_at) - new Date(e.start_at)) / 60000 / (15 * 60)) * 100) + '%' }"
-              :title="e.title"></span>
-            <span class="tick" v-for="h in [9, 12, 15, 18]" :key="h" :style="{ left: ((h - 7) / 15) * 100 + '%' }">{{ h > 12 ? h - 12 + 'pm' : h + (h === 12 ? 'pm' : 'am') }}</span>
+            <span v-for="e in todaysEvents" :key="e.id" class="seg" :class="e.kind" :style="segStyle(e)" :title="`${e.title} · ${fmtTime(e.start_at)} – ${fmtTime(e.end_at)}`"></span>
+            <span v-if="nowPct > 0 && nowPct < 100" class="now-mark" :style="{ left: nowPct + '%' }" title="Now"></span>
+            <span class="tick" v-for="h in TICKS" :key="h" :class="{ first: h === 0, last: h === 24, minor: h % 6 !== 0 }" :style="{ left: (h / 24) * 100 + '%' }">{{ tickLabel(h) }}</span>
           </div>
           <div class="col ev-list stagger">
             <div v-for="(e, i) in todaysEvents" :key="e.id" class="ev-row" :style="{ '--i': i }">
@@ -247,7 +270,11 @@ function finish(n = 0) {
 .seg.block { background: var(--cyan); }
 .seg.workout { background: var(--mint); }
 @keyframes grow-x { from { transform: scaleX(0); } }
-.tick { position: absolute; top: 38px; font-size: 10.5px; color: var(--text-3); font-weight: 600; transform: translateX(-50%); }
+.tick { position: absolute; top: 38px; font-size: 10.5px; color: var(--text-3); font-weight: 600; transform: translateX(-50%); white-space: nowrap; }
+.tick.first { transform: none; }
+.tick.last { transform: translateX(-100%); }
+@media (max-width: 560px) { .tick.minor { display: none; } }
+.now-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; border-radius: 2px; background: var(--red); transform: translateX(-1px); }
 .ev-list { gap: 8px; }
 .ev-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
 .ev-time { display: inline-flex; align-items: center; gap: 5px; color: var(--text-2); font-size: 13px; font-weight: 650; min-width: 90px; }
