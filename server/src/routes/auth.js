@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { one } from '../db.js';
 
-const PUBLIC_USER = 'id, email, name, color, step_goal, water_goal_ml, focus_minutes, break_minutes, height_cm, units, glass_ml, bottle_ml, week_start, created_at';
+const PUBLIC_USER = 'id, email, name, color, step_goal, water_goal_ml, focus_minutes, break_minutes, height_cm, units, glass_ml, bottle_ml, week_start, workout_types, created_at';
 const PALETTE = ['#7069c9', '#c2667f', '#4f9a6e', '#c98a2e', '#3f8f9c', '#c4544d', '#8a74c4', '#4a9a8c'];
 
 export default async function authRoutes(app) {
@@ -41,6 +41,17 @@ export default async function authRoutes(app) {
   app.patch('/api/me', { preHandler: app.auth }, async (req) => {
     const allowed = ['name', 'color', 'step_goal', 'water_goal_ml', 'focus_minutes', 'break_minutes', 'height_cm', 'units', 'glass_ml', 'bottle_ml', 'week_start'];
     const data = Object.fromEntries(Object.entries(req.body || {}).filter(([k]) => allowed.includes(k)));
+    if (Array.isArray(req.body?.workout_types)) {
+      const seen = new Set();
+      const types = [];
+      for (const t of req.body.workout_types) {
+        const name = String(t?.name || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+        if (!name || seen.has(name.toLowerCase())) continue;
+        seen.add(name.toLowerCase());
+        types.push({ name, emoji: [...String(t?.emoji || '').trim()].slice(0, 4).join('') || '💪' });
+      }
+      data.workout_types = JSON.stringify(types.slice(0, 40));
+    }
     if (req.body?.password) {
       if (String(req.body.password).length < 8) {
         const e = new Error('Password must be at least 8 characters');

@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
-import { Footprints, Droplets, Dumbbell, Smartphone, Plus, Trash2, Pencil, Check, Flame, Route } from 'lucide-vue-next';
+import { Footprints, Droplets, Dumbbell, Smartphone, Plus, Trash2, Pencil, Check, Flame, Route, X } from 'lucide-vue-next';
 import { useApp } from '../stores/app.js';
 import { useData } from '../stores/data.js';
 import { today, addDays, range, parseDay, relDay, fmtTime, fmtDuration, fmtLongDate } from '../lib/date.js';
@@ -60,15 +60,21 @@ const waterBars = computed(() => range(addDays(t, -6), t).map((d) => ({
 })));
 
 // ---------- Workouts ----------
-const TYPES = [
+const BUILT_IN = [
   { v: 'Run', e: '🏃' }, { v: 'Walk', e: '🚶' }, { v: 'Cycling', e: '🚴' }, { v: 'Strength', e: '🏋️' },
-  { v: 'Yoga', e: '🧘' }, { v: 'Swim', e: '🏊' }, { v: 'HIIT', e: '⚡' }, { v: 'Sport', e: '⚽' },
+  { v: 'Yoga', e: '🧘' }, { v: 'Pilates', e: '🤸' }, { v: 'Swim', e: '🏊' }, { v: 'HIIT', e: '⚡' }, { v: 'Sport', e: '⚽' },
 ];
-const emojiFor = (type) => TYPES.find((x) => type?.toLowerCase().includes(x.v.toLowerCase()))?.e || '💪';
+const custom = computed(() => (app.user?.workout_types || []).map((c) => ({ v: c.name, e: c.emoji, custom: true })));
+const TYPES = computed(() => [...BUILT_IN, ...custom.value]);
+const emojiFor = (type) => {
+  const lower = type?.toLowerCase() || '';
+  return (TYPES.value.find((x) => x.v.toLowerCase() === lower) || BUILT_IN.find((x) => lower.includes(x.v.toLowerCase())))?.e || '💪';
+};
 const wOpen = ref(false);
 const wForm = ref({});
 function openWorkout() {
   wForm.value = { type: 'Run', day: t, duration_min: 30, distance_km: '', calories: '', notes: '' };
+  adding.value = false;
   wOpen.value = true;
 }
 async function saveWorkout() {
@@ -77,6 +83,31 @@ async function saveWorkout() {
     await data.create('workouts', { ...f, duration_min: Number(f.duration_min) || 30, distance_km: f.distance_km ? Number(f.distance_km) : null, calories: f.calories ? Number(f.calories) : null });
     wOpen.value = false;
     app.toast(`${f.type} logged · +15 XP`, 'success', { icon: emojiFor(f.type) });
+  } catch (e) { app.error(e); }
+}
+
+// Custom workout types, saved on the account
+const EMOJIS = ['💪', '🧗', '🥊', '🎾', '🏸', '🏀', '🏐', '⛹️', '🤾', '🧘', '🤸', '🚣', '⛷️', '🏂', '🛹', '⛸️', '🥾', '🕺', '🏇', '🤺', '🏌️', '🏓', '🥋', '🧎'];
+const adding = ref(false);
+const newType = ref({ name: '', emoji: '💪' });
+function startCustom() {
+  newType.value = { name: '', emoji: '💪' };
+  adding.value = true;
+}
+async function addCustom() {
+  const name = newType.value.name.trim();
+  if (!name) return app.toast('Give your workout a name', 'error');
+  const existing = TYPES.value.find((x) => x.v.toLowerCase() === name.toLowerCase());
+  if (!existing) {
+    try { await app.updateMe({ workout_types: [...(app.user?.workout_types || []), { name, emoji: newType.value.emoji }] }); } catch (e) { return app.error(e); }
+  }
+  wForm.value.type = existing?.v || name;
+  adding.value = false;
+}
+async function removeCustom(name) {
+  try {
+    await app.updateMe({ workout_types: (app.user?.workout_types || []).filter((c) => c.name !== name) });
+    if (wForm.value.type === name) wForm.value.type = 'Run';
   } catch (e) { app.error(e); }
 }
 const weekMinutes = computed(() => data.workouts.filter((w) => w.day > addDays(t, -7)).reduce((s, w) => s + w.duration_min, 0));
@@ -173,7 +204,23 @@ const recent = computed(() => data.workouts.slice(0, 10));
 
     <Modal :open="wOpen" title="Log a workout" @close="wOpen = false">
       <div class="type-grid">
-        <button v-for="ty in TYPES" :key="ty.v" class="type" :class="{ active: wForm.type === ty.v }" @click="wForm.type = ty.v"><span>{{ ty.e }}</span>{{ ty.v }}</button>
+        <div v-for="ty in TYPES" :key="ty.v" class="type-wrap">
+          <button class="type" :class="{ active: wForm.type === ty.v }" @click="wForm.type = ty.v"><span>{{ ty.e }}</span><b class="type-name">{{ ty.v }}</b></button>
+          <button v-if="ty.custom" class="type-x" :title="`Remove ${ty.v}`" :aria-label="`Remove ${ty.v}`" @click="removeCustom(ty.v)"><X :size="11" /></button>
+        </div>
+        <button class="type add" :class="{ active: adding }" @click="adding ? (adding = false) : startCustom()"><span><Plus :size="20" /></span>Custom</button>
+      </div>
+      <div v-if="adding" class="custom-form">
+        <div class="field"><label>New workout</label>
+          <div class="row" style="gap: 8px">
+            <input class="input" v-model="newType.name" maxlength="30" placeholder="e.g. Climbing, Boxing, Padel" @keydown.enter.prevent="addCustom" />
+            <button class="btn primary" @click="addCustom">Add</button>
+          </div>
+        </div>
+        <div class="emoji-row">
+          <button v-for="em in EMOJIS" :key="em" class="em" :class="{ active: newType.emoji === em }" @click="newType.emoji = em">{{ em }}</button>
+        </div>
+        <div class="tiny faint">Saved to your list so you can pick it next time. Tap × on a custom one to remove it.</div>
       </div>
       <div class="grid-3">
         <div class="field"><label>Date</label><input class="input" type="date" v-model="wForm.day" /></div>
@@ -212,6 +259,17 @@ const recent = computed(() => data.workouts.slice(0, 10));
 .w-body { flex: 1; min-width: 120px; }
 .type-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .type { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--surface); cursor: pointer; font-weight: 650; font-size: 12.5px; transition: all 0.3s var(--ease-spring); }
-.type span { font-size: 22px; }
+.type span { font-size: 22px; height: 28px; display: grid; place-items: center; }
+.type-wrap { position: relative; display: grid; }
+.type-name { font-weight: 650; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.type.add { border-style: dashed; color: var(--text-2); }
+.type-x { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.type-x:hover { color: var(--red); border-color: var(--red); }
+.custom-form { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding: 12px; border-radius: 14px; background: var(--surface-2); }
+.custom-form .field { margin: 0; }
+.custom-form .input { flex: 1; }
+.emoji-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.em { width: 36px; height: 36px; border-radius: 10px; border: 1.5px solid transparent; background: var(--surface); font-size: 18px; cursor: pointer; padding: 0; }
+.em.active { border-color: var(--text); }
 .type.active { border-color: var(--text); background: var(--surface-2); }
 </style>
