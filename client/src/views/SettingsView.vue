@@ -59,6 +59,8 @@ async function copy(text, key) {
   setTimeout(() => (copied.value = ''), 1600);
 }
 const origin = location.origin;
+const whenUsed = (tk) => `${relDay(localDate(new Date(tk.last_used_at))).toLowerCase()} at ${new Date(tk.last_used_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+const shortDate = (d) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const endpoint = computed(() => `${location.origin}/api/steps`);
 const curl = computed(() => `curl -X POST ${endpoint.value} \\\n  -H "Authorization: Bearer ${newToken.value?.token || '<token>'}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"date": "${localDate()}", "steps": 8421}'`);
 
@@ -188,10 +190,23 @@ const fmtSync = (meta) => (meta?.last_sync ? `Last synced ${relDay(localDate(new
               <button class="btn primary" @click="createToken"><KeyRound :size="16" /> Create token</button>
             </div>
             <TransitionGroup name="list" tag="div" class="col token-list">
-              <div v-for="tk in data.tokens" :key="tk.id" class="row token-row">
+              <div v-for="tk in data.tokens" :key="tk.id" class="token-item">
+              <div class="row token-row">
                 <KeyRound :size="15" class="faint" />
-                <div class="spacer"><div class="small bold">{{ tk.name }} <code class="tiny">{{ tk.prefix }}…</code></div><div class="tiny" :class="tk.last_used_at ? 'synced' : 'faint'">{{ tk.last_used_at ? `Last synced ${relDay(localDate(new Date(tk.last_used_at))).toLowerCase()} at ${new Date(tk.last_used_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : 'Not used yet' }}</div></div>
+                <div class="spacer">
+                  <div class="small bold">{{ tk.name }} <code class="tiny">{{ tk.prefix }}…</code></div>
+                  <div v-if="!tk.last_used_at" class="tiny faint">Not used yet</div>
+                  <div v-else-if="tk.last_result && !tk.last_result.ok" class="tiny lost">Last try {{ whenUsed(tk) }}: nothing saved</div>
+                  <div v-else class="tiny synced">Last synced {{ whenUsed(tk) }}<template v-if="tk.last_result?.days?.length"> · {{ tk.last_result.days[0].steps.toLocaleString() }} steps for {{ shortDate(tk.last_result.days[0].date) }}</template></div>
+                </div>
                 <button class="btn sm ghost danger" @click="revoke(tk)">Revoke</button>
+              </div>
+              <div v-if="tk.last_result && !tk.last_result.ok" class="sync-error">
+                <div class="small"><b>Why:</b> {{ tk.last_result.error }}</div>
+                <div class="tiny faint" style="margin-top: 6px">What your iPhone sent:</div>
+                <pre class="received">{{ JSON.stringify(tk.last_result.received, null, 2) }}</pre>
+                <button class="btn sm" @click="data.load('tokens')"><RefreshCw :size="14" /> Check again</button>
+              </div>
               </div>
             </TransitionGroup>
           </div>
@@ -243,7 +258,7 @@ const fmtSync = (meta) => (meta?.last_sync ? `Last synced ${relDay(localDate(new
           <div class="sg-num">4</div>
           <div class="sg-body">
             <div class="bold">Test it</div>
-            <p class="small muted">Tap <b>▶</b> at the bottom of the Shortcut. The first time, iPhone asks to allow access to Health (allow Steps) and to connect to your server (Allow). It should finish with <code>{"ok":true,"saved":1}</code>, your steps appear on the Health page, and the token above shows <span class="synced">Last synced today</span>.</p>
+            <p class="small muted">Tap <b>▶</b> at the bottom of the Shortcut. The first time, iPhone asks to allow access to Health (allow Steps) and to connect to your server (Allow). It should finish with <code>"ok": true, "saved": 1</code> and today's steps, your steps appear on the Health page, and the token above shows <span class="synced">Last synced today</span>.</p>
           </div>
         </div>
 
@@ -260,7 +275,7 @@ const fmtSync = (meta) => (meta?.last_sync ? `Last synced ${relDay(localDate(new
           <ul class="small muted">
             <li><b>"Could not connect to the server"</b>: the phone can't reach <code>{{ origin }}</code> (see step 1).</li>
             <li><b>"Token not recognised or revoked"</b> or <b>"Personal API token required"</b>: check the header is named exactly <code>Authorization</code> and the value is <code>Bearer </code> + the token with no extra spaces. If in doubt, create a new token.</li>
-            <li><b><code>"saved":0</code></b>: the date isn't in <code>yyyy-MM-dd</code> form, or steps is empty. Check the Format Date action and that the body fields use the variables, not typed text.</li>
+            <li><b><code>"ok":false</code></b>: the reply says why, and so does this page under your token, along with exactly what your iPhone sent.</li>
             <li><b>Steps look doubled</b>: make sure <b>Group By: Day</b> is set in Find Health Samples.</li>
             <li><b>Some runs fail or send 0 steps</b>: iPhone doesn't let Shortcuts read Health data while the phone is locked, so a run at that moment can't get your steps. That's why step 5 uses several times a day; the next run catches up.</li>
           </ul>
@@ -358,6 +373,9 @@ const fmtSync = (meta) => (meta?.last_sync ? `Last synced ${relDay(localDate(new
 .sc-type { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); font-weight: 700; min-width: 54px; }
 .sc-note { font-size: 12px; color: var(--text-3); margin-top: 2px; }
 .btn.xs { padding: 3px 6px; min-height: 0; border-radius: 7px; }
+.lost { color: var(--red); font-weight: 600; }
+.sync-error { margin: 2px 0 6px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--red) 7%, var(--surface)); border: 1px solid color-mix(in srgb, var(--red) 25%, transparent); }
+.received { margin: 4px 0 8px; padding: 8px 10px; border-radius: 8px; background: var(--surface); font-size: 12px; overflow-x: auto; max-height: 160px; }
 .sg-help { margin-top: 6px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
 .sg-help summary { cursor: pointer; }
 .sg-help ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }

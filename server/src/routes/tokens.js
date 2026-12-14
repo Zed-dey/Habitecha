@@ -1,3 +1,4 @@
+import { readDate, readSteps, field } from '../stepsInput.js';
 import crypto from 'node:crypto';
 import { q, one, many } from '../db.js';
 import { changed } from '../realtime.js';
@@ -8,7 +9,7 @@ const hash = (t) => crypto.createHash('sha256').update(t).digest('hex');
 export default async function tokenRoutes(app) {
   app.get('/api/tokens', { preHandler: app.auth }, async (req) => {
     return many(
-      'SELECT id, name, prefix, created_at, last_used_at FROM api_tokens WHERE user_id = $1 AND NOT revoked ORDER BY created_at DESC',
+      'SELECT id, name, prefix, created_at, last_used_at, last_result FROM api_tokens WHERE user_id = $1 AND NOT revoked ORDER BY created_at DESC',
       [req.user.id],
     );
   });
@@ -40,24 +41,44 @@ export default async function tokenRoutes(app) {
     const t = await one('SELECT id, user_id FROM api_tokens WHERE token_hash = $1 AND NOT revoked', [hash(token)]);
     if (!t) return reply.code(401).send({ error: 'Token not recognised or revoked' });
 
-    let items = req.body;
-    if (items && !Array.isArray(items)) items = Array.isArray(items.days) ? items.days : [items];
-    if (!Array.isArray(items) || !items.length) throw httpError(400, 'Send {"date": "YYYY-MM-DD", "steps": 1234}');
+    let body = req.body;
+    // Shortcuts sometimes sends JSON as text; try to read it.
+    if (typeof body === 'string') {
+      try { body = JSON.parse(body); } catch { /* reported below */ }
+    }
+    let items = body;
+    if (items && !Array.isArray(items) && typeof items === 'object') {
+      const list = field(items, 'days', 'items');
+      items = Array.isArray(list) ? list : [items];
+    }
+    if (!Array.isArray(items) || !items.length) {
+      const result = { ok: false, saved: 0, error: 'Nothing to read. Set Request Body to JSON with a date field and a steps field.', received: body ?? null };
+      await q('UPDATE api_tokens SET last_used_at = now(), last_result = $2 WHERE id = $1', [t.id, { ...result, at: new Date().toISOString() }]);
+      return reply.code(400).send(result);
+    }
 
-    let saved = 0;
+    const saved = [];
+    const problems = [];
     for (const it of items.slice(0, 60)) {
-      const day = String(it.date || it.day || '').slice(0, 10);
-      const steps = Math.round(Number(it.steps));
-      if (!ISO_DAY.test(day) || !Number.isFinite(steps) || steps < 0) continue;
+      const d = readDate(field(it, 'date', 'day'));
+      const st = readSteps(field(it, 'steps', 'step', 'count', 'value'));
+      if (d.error || st.error) {
+        problems.push([d.error, st.error].filter(Boolean).join('; '));
+        continue;
+      }
       await q(
         `INSERT INTO steps (user_id, day, steps, source) VALUES ($1, $2, $3, 'ios')
          ON CONFLICT (user_id, day) DO UPDATE SET steps = EXCLUDED.steps, source = 'ios', updated_at = now()`,
-        [t.user_id, day, steps],
+        [t.user_id, d.day, st.steps],
       );
-      saved++;
+      saved.push({ date: d.day, steps: st.steps });
     }
-    await q('UPDATE api_tokens SET last_used_at = now() WHERE id = $1', [t.id]);
-    if (saved) changed(t.user_id, 'steps');
-    return { ok: true, saved };
+    if (saved.length) changed(t.user_id, 'steps');
+    const result = saved.length
+      ? { ok: true, saved: saved.length, days: saved, ...(problems.length ? { skipped: problems } : {}) }
+      : { ok: false, saved: 0, error: problems[0] || 'No usable entries', received: body };
+    if (!saved.length) req.log.info({ received: body, problems }, 'step sync: nothing saved');
+    await q('UPDATE api_tokens SET last_used_at = now(), last_result = $2 WHERE id = $1', [t.id, { ...result, at: new Date().toISOString() }]);
+    return result;
   });
 }

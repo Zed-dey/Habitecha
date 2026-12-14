@@ -22,6 +22,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 export async function build() {
   const app = Fastify({ logger: { level: process.env.LOG_LEVEL || 'info' }, trustProxy: true });
+  // The iOS step Shortcut may send a Form or plain-text body instead of JSON.
+  app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (req, body, done) => done(null, Object.fromEntries(new URLSearchParams(body))));
+  app.addContentTypeParser('text/plain', { parseAs: 'string' }, (req, body, done) => done(null, body));
 
   let secret = process.env.JWT_SECRET;
   if (!secret) {
