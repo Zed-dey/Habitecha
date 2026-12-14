@@ -1,5 +1,6 @@
 import * as chrono from 'chrono-node';
 import { localDate } from './date.js';
+import { subId, splitItems } from './subtasks.js';
 
 /**
  * Natural-language task entry: "gym tomorrow 7am for 1h !!" ->
@@ -9,6 +10,16 @@ import { localDate } from './date.js';
 export function parseTask(text) {
   let rest = ` ${text} `;
   const out = {};
+
+  // "Groceries tomorrow: milk, eggs, bread" → a checklist (a colon between digits is a time).
+  const list = rest.match(/(?<!\d):\s+(.+)$/);
+  if (list) {
+    const items = splitItems(list[1]);
+    if (items.length) {
+      out.subtasks = items.map((title) => ({ id: subId(), title, done: false }));
+      rest = rest.slice(0, list.index) + ' ';
+    }
+  }
 
   const prio = rest.match(/\s(!{1,3})\s/);
   if (prio) {

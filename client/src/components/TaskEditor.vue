@@ -1,6 +1,8 @@
 <script setup>
-import { ref, watch } from 'vue';
-import { Trash2 } from 'lucide-vue-next';
+import { ref, watch, nextTick } from 'vue';
+import { Trash2, X, Plus } from 'lucide-vue-next';
+import CheckBox from './CheckBox.vue';
+import { subId, splitItems } from '../lib/subtasks.js';
 import Modal from './Modal.vue';
 import { useData } from '../stores/data.js';
 import { useApp } from '../stores/app.js';
@@ -11,6 +13,24 @@ const data = useData();
 const app = useApp();
 const form = ref({});
 const saving = ref(false);
+const newItem = ref('');
+const itemInput = ref(null);
+
+function addItems(text) {
+  const titles = splitItems(text);
+  if (!titles.length) return;
+  form.value.subtasks.push(...titles.map((title) => ({ id: subId(), title, done: false })));
+  newItem.value = '';
+  nextTick(() => itemInput.value?.focus());
+}
+function onPaste(e) {
+  const text = e.clipboardData?.getData('text') || '';
+  if (/\r?\n/.test(text.trim())) {
+    e.preventDefault();
+    addItems(newItem.value + text);
+  }
+}
+const removeItem = (i) => form.value.subtasks.splice(i, 1);
 
 watch(() => props.open, (o) => {
   if (o) {
@@ -18,7 +38,9 @@ watch(() => props.open, (o) => {
     form.value = {
       title: t.title || '', notes: t.notes || '', due_date: t.due_date || '', due_time: t.due_time?.slice(0, 5) || '',
       estimate_min: t.estimate_min || '', goal_id: t.goal_id || '', priority: t.priority || 0,
+      subtasks: (t.subtasks || []).map((x) => ({ ...x })),
     };
+    newItem.value = '';
   }
 });
 
@@ -28,7 +50,7 @@ async function remove() {
     await data.remove('tasks', t.id);
     emit('close');
     app.toast(`Deleted “${t.title}”`, 'info', {
-      action: { label: 'Undo', run: () => data.create('tasks', { title: t.title, notes: t.notes, due_date: t.due_date, due_time: t.due_time, estimate_min: t.estimate_min, goal_id: t.goal_id, priority: t.priority, top3_date: t.top3_date }) },
+      action: { label: 'Undo', run: () => data.create('tasks', { title: t.title, notes: t.notes, due_date: t.due_date, due_time: t.due_time, estimate_min: t.estimate_min, goal_id: t.goal_id, priority: t.priority, top3_date: t.top3_date, subtasks: t.subtasks }) },
     });
   } catch (e) {
     app.error(e);
@@ -37,7 +59,8 @@ async function remove() {
 async function save() {
   if (!form.value.title.trim()) return;
   saving.value = true;
-  const body = { ...form.value, estimate_min: form.value.estimate_min ? Number(form.value.estimate_min) : null, priority: Number(form.value.priority) };
+  if (newItem.value.trim()) addItems(newItem.value);
+  const body = { ...form.value, subtasks: form.value.subtasks.filter((x) => x.title.trim()), estimate_min: form.value.estimate_min ? Number(form.value.estimate_min) : null, priority: Number(form.value.priority) };
   try {
     if (props.task?.id) await data.update('tasks', props.task.id, body);
     else await data.create('tasks', body);
@@ -52,6 +75,21 @@ async function save() {
 <template>
   <Modal :open="open" :title="task?.id ? 'Edit task' : 'New task'" @close="emit('close')">
     <div class="field"><label>Title</label><input class="input" v-model="form.title" placeholder="What needs doing?" @keydown.enter="save" autofocus /></div>
+    <div class="field">
+      <label>Subtasks <span class="faint">(optional, e.g. a shopping list)</span></label>
+      <div class="subs">
+        <div v-for="(it, i) in form.subtasks" :key="it.id" class="sub" :class="{ done: it.done }">
+          <CheckBox :checked="it.done" :size="20" @toggle="it.done = !it.done" />
+          <input class="sub-input" v-model="it.title" :aria-label="`Subtask ${i + 1}`" @keydown.enter.prevent="nextTick(() => itemInput?.focus())" />
+          <button class="btn icon sm ghost" :aria-label="`Remove ${it.title}`" @click="removeItem(i)"><X :size="14" /></button>
+        </div>
+        <div class="sub add">
+          <Plus :size="16" class="faint" />
+          <input ref="itemInput" class="sub-input" v-model="newItem" placeholder="Add an item… (paste a list to add many)" @keydown.enter.prevent="addItems(newItem)" @paste="onPaste" />
+        </div>
+      </div>
+      <div v-if="form.subtasks?.length" class="tiny faint" style="margin-top: 4px">{{ form.subtasks.filter((x) => x.done).length }}/{{ form.subtasks.length }} done · XP is earned when you complete the task itself.</div>
+    </div>
     <div class="grid-2">
       <div class="field"><label>Due date</label><input class="input" type="date" v-model="form.due_date" /></div>
       <div class="field"><label>Time</label><input class="input" type="time" v-model="form.due_time" /></div>
@@ -75,3 +113,12 @@ async function save() {
     </template>
   </Modal>
 </template>
+
+<style scoped>
+.subs { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; padding: 4px 6px; background: var(--surface); max-height: 260px; overflow-y: auto; }
+.sub { display: flex; align-items: center; gap: 8px; padding: 2px 2px; min-height: 38px; }
+.sub + .sub { border-top: 1px solid var(--border); }
+.sub-input { flex: 1; min-width: 0; border: none; background: transparent; font: inherit; color: var(--text); padding: 6px 0; outline: none; }
+.sub.done .sub-input { color: var(--text-3); text-decoration: line-through; }
+.sub.add { padding-left: 2px; }
+</style>

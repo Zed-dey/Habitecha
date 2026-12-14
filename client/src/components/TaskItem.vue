@@ -1,7 +1,12 @@
+<script>
+import { reactive } from 'vue';
+// Which tasks have their checklist open, shared by every list the task shows up in.
+const expanded = reactive(new Set());
+</script>
 <script setup>
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { CalendarDays, Hourglass, Star, Flame, Timer, Pencil, Trash2, Clock } from 'lucide-vue-next';
+import { CalendarDays, Hourglass, Star, Flame, Timer, Pencil, Trash2, Clock, ListChecks, ChevronDown } from 'lucide-vue-next';
 import CheckBox from './CheckBox.vue';
 import { useData } from '../stores/data.js';
 import { useApp } from '../stores/app.js';
@@ -18,6 +23,24 @@ const el = ref(null);
 const goal = computed(() => data.goalMap[props.task.goal_id]);
 const overdue = computed(() => !props.task.done && props.task.due_date && props.task.due_date < today());
 const isTop3 = computed(() => props.task.top3_date === today());
+const subs = computed(() => props.task.subtasks || []);
+const subsDone = computed(() => subs.value.filter((x) => x.done).length);
+const open = computed(() => expanded.has(props.task.id));
+const toggleOpen = () => (expanded.has(props.task.id) ? expanded.delete(props.task.id) : expanded.add(props.task.id));
+
+async function toggleSub(item) {
+  const list = subs.value.map((x) => (x.id === item.id ? { ...x, done: !x.done } : x));
+  try {
+    await data.update('tasks', props.task.id, { subtasks: list });
+    if (!item.done && !props.task.done && list.every((x) => x.done)) {
+      app.toast(`All items ticked. Complete “${props.task.title}”?`, 'success', {
+        icon: '🧺',
+        duration: 6000,
+        action: { label: 'Complete', run: () => toggle() },
+      });
+    }
+  } catch (e) { app.error(e); }
+}
 
 async function toggle() {
   const wasDone = props.task.done;
@@ -44,7 +67,7 @@ async function remove() {
   try {
     await data.remove('tasks', t.id);
     app.toast(`Deleted “${t.title}”`, 'info', {
-      action: { label: 'Undo', run: () => data.create('tasks', { title: t.title, notes: t.notes, due_date: t.due_date, due_time: t.due_time, estimate_min: t.estimate_min, goal_id: t.goal_id, priority: t.priority, top3_date: t.top3_date }) },
+      action: { label: 'Undo', run: () => data.create('tasks', { title: t.title, notes: t.notes, due_date: t.due_date, due_time: t.due_time, estimate_min: t.estimate_min, goal_id: t.goal_id, priority: t.priority, top3_date: t.top3_date, subtasks: t.subtasks }) },
     });
   } catch (e) {
     app.error(e);
@@ -67,17 +90,24 @@ function onDragStart(e) {
         <Star v-if="isTop3" :size="14" class="star" fill="currentColor" />
         <span class="t">{{ task.title }}</span>
       </div>
-      <div v-if="!compact || task.due_date || goal" class="meta">
+      <div v-if="!compact || task.due_date || goal || subs.length" class="meta">
         <span v-if="task.due_date" class="m" :class="{ overdue }"><CalendarDays :size="12" />{{ relDay(task.due_date) }}<template v-if="task.due_time"> · {{ task.due_time.slice(0, 5) }}</template></span>
         <span v-if="task.estimate_min" class="m"><Hourglass :size="12" />{{ fmtDuration(task.estimate_min) }}</span>
         <span v-if="task.priority" class="m prio"><Flame v-for="n in task.priority" :key="n" :size="12" /></span>
         <span v-if="goal" class="goal" :style="{ '--g': goal.color }">{{ goal.title }}</span>
+        <button v-if="subs.length" class="m subs-btn" :class="{ all: subsDone === subs.length }" :aria-expanded="open" @click.stop="toggleOpen"><ListChecks :size="12" />{{ subsDone }}/{{ subs.length }}<ChevronDown :size="12" class="chev" :class="{ open }" /></button>
       </div>
     </div>
     <div class="actions">
       <button v-if="!task.done" class="btn icon sm ghost" title="Start focus" @click.stop="focus"><Timer :size="16" /></button>
       <button class="btn icon sm ghost" title="Edit" @click.stop="emit('edit', task)"><Pencil :size="15" /></button>
       <button class="btn icon sm ghost danger" title="Delete" @click.stop="remove"><Trash2 :size="15" /></button>
+    </div>
+    <div v-if="open && subs.length" class="checklist" @dblclick.stop>
+      <button v-for="it in subs" :key="it.id" class="ci" :class="{ done: it.done }" @click.stop="toggleSub(it)">
+        <span class="box" :class="{ on: it.done }"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" /></svg></span>
+        <span class="ci-t">{{ it.title }}</span>
+      </button>
     </div>
   </div>
 </template>
@@ -93,6 +123,7 @@ function onDragStart(e) {
   background: var(--surface);
   border: 1px solid var(--border);
   transition: transform 0.3s var(--ease-out), box-shadow 0.3s var(--ease-out), background-color 0.3s, opacity 0.4s;
+  flex-wrap: wrap;
 }
 .task:hover { border-color: var(--border-strong); }
 .task[draggable='true'] { cursor: grab; }
@@ -115,5 +146,20 @@ function onDragStart(e) {
 .actions { display: flex; gap: 2px; opacity: 0; transform: translateX(6px); transition: opacity 0.2s, transform 0.3s var(--ease-out); }
 .task:hover .actions { opacity: 1; transform: none; }
 .compact { padding: 9px 10px; }
+.subs-btn { border: none; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.subs-btn:hover { color: var(--text); }
+.subs-btn.all { color: var(--mint); }
+.chev { transition: transform 0.3s var(--ease-spring); }
+.chev.open { transform: rotate(180deg); }
+.checklist { flex-basis: 100%; display: flex; flex-direction: column; padding: 2px 0 0 36px; }
+.ci { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border: none; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; border-radius: 8px; }
+.ci:hover { background: var(--surface-2); }
+.ci + .ci { border-top: 1px solid var(--border); border-radius: 0; }
+.box { flex: none; width: 18px; height: 18px; border-radius: 6px; border: 2px solid var(--border-strong); display: grid; place-items: center; transition: all 0.2s; }
+.box svg { width: 14px; height: 14px; fill: none; stroke: var(--surface); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.box.on { background: var(--accent); border-color: var(--accent); }
+.box.on svg { opacity: 1; }
+.ci.done .ci-t { color: var(--text-3); text-decoration: line-through; }
+.ci-t { font-size: 14px; }
 @media (hover: none) { .actions { opacity: 1; transform: none; } .actions .btn:not(:first-child) { display: none; } }
 </style>

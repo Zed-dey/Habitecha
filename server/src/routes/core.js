@@ -76,11 +76,20 @@ export default async function coreRoutes(app) {
   crud(app, {
     path: 'tasks',
     table: 'tasks',
-    fields: ['title', 'notes', 'due_date', 'due_time', 'estimate_min', 'goal_id', 'priority', 'done', 'top3_date'],
+    fields: ['title', 'notes', 'due_date', 'due_time', 'estimate_min', 'goal_id', 'priority', 'done', 'top3_date', 'subtasks'],
     required: ['title'],
     refs: { goal_id: 'goals' },
     order: 'done ASC, due_date ASC NULLS LAST, priority DESC, created_at DESC',
     transform: (d) => {
+      if ('subtasks' in d) {
+        const list = Array.isArray(d.subtasks) ? d.subtasks : [];
+        d.subtasks = JSON.stringify(
+          list
+            .map((x) => ({ id: String(x?.id || Math.random().toString(36).slice(2, 10)).slice(0, 40), title: String(x?.title || '').trim().slice(0, 200), done: Boolean(x?.done) }))
+            .filter((x) => x.title)
+            .slice(0, 200),
+        );
+      }
       if (d.done === true) d.done_at = new Date().toISOString();
       if (d.done === false) d.done_at = null;
       return d;

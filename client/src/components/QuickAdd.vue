@@ -139,6 +139,7 @@ function onKey(e) {
               <span v-if="parsed.due_time" key="tm" class="chip cyan"><Clock :size="12" /> {{ parsed.due_time }}</span>
               <span v-if="parsed.estimate_min" key="e" class="chip amber"><Hourglass :size="12" /> {{ fmtDuration(parsed.estimate_min) }}</span>
               <span v-if="parsed.priority" key="p" class="chip pink"><Flame :size="12" /> Priority {{ parsed.priority }}</span>
+              <span v-if="parsed.subtasks?.length" key="s" class="chip">{{ parsed.subtasks.length }} item{{ parsed.subtasks.length > 1 ? 's' : '' }}: {{ parsed.subtasks.map((x) => x.title).join(', ') }}</span>
             </template>
             <template v-if="asEvent && parsedEvent">
               <span v-if="parsedEvent.title" key="et" class="chip violet">“{{ parsedEvent.title }}”</span>

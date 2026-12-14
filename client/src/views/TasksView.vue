@@ -71,12 +71,13 @@ const doneToday = computed(() => data.tasks.filter((x) => x.done && x.done_at &&
         <button class="btn primary sm" :disabled="!parsed.title" @click="add">Add</button>
       </div>
       <Transition name="collapse">
-        <div v-if="text && (parsed.due_date || parsed.estimate_min || parsed.priority)">
+        <div v-if="text && (parsed.due_date || parsed.estimate_min || parsed.priority || parsed.subtasks)">
           <div class="chips row wrap">
             <span v-if="parsed.due_date" class="chip cyan"><CalendarDays :size="12" />{{ relDay(parsed.due_date) }}</span>
             <span v-if="parsed.due_time" class="chip cyan"><Clock :size="12" />{{ parsed.due_time }}</span>
             <span v-if="parsed.estimate_min" class="chip amber"><Hourglass :size="12" />{{ fmtDuration(parsed.estimate_min) }}</span>
             <span v-if="parsed.priority" class="chip pink"><Flame :size="12" />Priority {{ parsed.priority }}</span>
+              <span v-if="parsed.subtasks?.length" key="s" class="chip">{{ parsed.subtasks.length }} item{{ parsed.subtasks.length > 1 ? 's' : '' }}: {{ parsed.subtasks.map((x) => x.title).join(', ') }}</span>
           </div>
         </div>
       </Transition>

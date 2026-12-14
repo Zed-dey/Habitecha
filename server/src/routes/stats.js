@@ -6,7 +6,7 @@ import { habitStreak, bestStreak } from '../streak.js';
 // Streaks live in ../streak.js (shared with the client).
 
 // ---------- XP ----------
-export const XP = { task: 10, habit: 5, focusPerMin: 0.6, stepGoal: 10, waterGoal: 5, review: 20, workout: 15, journal: 5, plan: 10, missedTask: -5, missedHabit: -5 };
+export const XP = { task: 10, habit: 5, focusPerMin: 0.6, stepGoal: 10, waterGoal: 5, review: 20, workout: 15, journal: 5, plan: 10, missedTask: -15, missedHabit: -10 };
 
 export function levelFor(xp) {
   // Level n starts at 100 * n(n-1)/2 XP: 0, 100, 300, 600, 1000 ...
