@@ -224,6 +224,8 @@ export default async function coreRoutes(app) {
     order: 'created_at ASC',
     transform: (d) => {
       // Fixed weekdays decide the weekly target; an empty list means "any day".
+      // Un-archiving or changing how often it happens starts it fresh for missed-day penalties.
+      if (d.archived === false || 'per_week' in d || 'days' in d) d.active_from = new Date().toISOString().slice(0, 10);
       if ('days' in d) {
         const days = Array.isArray(d.days) ? [...new Set(d.days.map(Number))].filter((n) => Number.isInteger(n) && n >= 0 && n <= 6).sort() : [];
         d.days = days.length ? days : null;

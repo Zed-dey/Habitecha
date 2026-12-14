@@ -1,5 +1,6 @@
 <script setup>
 import { ref, watch } from 'vue';
+import { Trash2 } from 'lucide-vue-next';
 import Modal from './Modal.vue';
 import { useData } from '../stores/data.js';
 import { useApp } from '../stores/app.js';
@@ -21,6 +22,18 @@ watch(() => props.open, (o) => {
   }
 });
 
+async function remove() {
+  const t = props.task;
+  try {
+    await data.remove('tasks', t.id);
+    emit('close');
+    app.toast(`Deleted “${t.title}”`, 'info', {
+      action: { label: 'Undo', run: () => data.create('tasks', { title: t.title, notes: t.notes, due_date: t.due_date, due_time: t.due_time, estimate_min: t.estimate_min, goal_id: t.goal_id, priority: t.priority, top3_date: t.top3_date }) },
+    });
+  } catch (e) {
+    app.error(e);
+  }
+}
 async function save() {
   if (!form.value.title.trim()) return;
   saving.value = true;
@@ -56,6 +69,7 @@ async function save() {
     </div>
     <div class="field"><label>Notes</label><textarea class="textarea" v-model="form.notes" placeholder="Links, details, anything useful"></textarea></div>
     <template #footer>
+      <button v-if="task?.id" class="btn icon danger trash" :title="'Delete task'" aria-label="Delete task" @click="remove"><Trash2 :size="18" /></button><span class="spacer"></span>
       <button class="btn ghost" @click="emit('close')">Cancel</button>
       <button class="btn primary" :disabled="saving || !form.title?.trim()" @click="save">{{ task?.id ? 'Save' : 'Add task' }}</button>
     </template>

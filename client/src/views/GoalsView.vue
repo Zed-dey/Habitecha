@@ -51,8 +51,12 @@ async function save() {
   } catch (e) { app.error(e); }
 }
 async function remove(g) {
-  if (!confirm(`Delete goal “${g.title}”? Linked tasks and habits are kept.`)) return;
-  try { await data.remove('goals', g.id); } catch (e) { app.error(e); }
+  if (!confirm(`Delete goal “${g.title}”? Linked tasks and habits are kept.`)) return false;
+  try { await data.remove('goals', g.id); return true; } catch (e) { app.error(e); return false; }
+}
+async function removeEditing() {
+  const g = data.goals.find((x) => x.id === editingId.value);
+  if (g && (await remove(g))) modalOpen.value = false;
 }
 
 const taskEditorOpen = ref(false);
@@ -133,7 +137,7 @@ const byHorizon = computed(() => [
       <div class="field"><label>Colour</label>
         <div class="row" style="gap: 8px"><button v-for="c in COLORS" :key="c" class="swatch" :class="{ active: form.color === c }" :style="{ background: c }" @click="form.color = c"></button></div>
       </div>
-      <template #footer><button class="btn ghost" @click="modalOpen = false">Cancel</button><button class="btn primary" :disabled="!form.title?.trim()" @click="save">{{ editingId ? 'Save' : 'Create goal' }}</button></template>
+      <template #footer><button v-if="editingId" class="btn icon danger trash" :title="'Delete goal'" aria-label="Delete goal" @click="removeEditing"><Trash2 :size="18" /></button><span class="spacer"></span><button class="btn ghost" @click="modalOpen = false">Cancel</button><button class="btn primary" :disabled="!form.title?.trim()" @click="save">{{ editingId ? 'Save' : 'Create goal' }}</button></template>
     </Modal>
     <TaskEditor :open="taskEditorOpen" :task="editingTask" @close="taskEditorOpen = false" />
   </div>

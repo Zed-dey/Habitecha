@@ -37,7 +37,17 @@ function openEdit(h) {
 async function save() {
   if (!form.value.title.trim()) return;
   try {
-    if (editingId.value) await data.update('habits', editingId.value, form.value);
+    if (editingId.value) {
+      // Only send the frequency when it changed: changing it restarts missed-day tracking.
+      const h = data.habits.find((x) => x.id === editingId.value);
+      const body = { ...form.value };
+      const sameDays = JSON.stringify([...(h?.days || [])].sort()) === JSON.stringify([...(body.days || [])].sort());
+      if (h && h.per_week === body.per_week && sameDays) {
+        delete body.per_week;
+        delete body.days;
+      }
+      await data.update('habits', editingId.value, body);
+    }
     else await data.create('habits', form.value);
     modalOpen.value = false;
   } catch (e) { app.error(e); }
@@ -49,8 +59,12 @@ async function archive(h) {
 }
 async function remove(h) {
   menu.value = null;
-  if (!confirm(`Delete “${h.title}” and its history?`)) return;
-  try { await data.remove('habits', h.id); } catch (e) { app.error(e); }
+  if (!confirm(`Delete “${h.title}” and its history?`)) return false;
+  try { await data.remove('habits', h.id); return true; } catch (e) { app.error(e); return false; }
+}
+async function removeEditing() {
+  const h = data.habits.find((x) => x.id === editingId.value);
+  if (h && (await remove(h))) modalOpen.value = false;
 }
 
 const FREQS = [7, 6, 5, 4, 3, 2, 1];
@@ -211,7 +225,7 @@ const heatLevel = (d) => {
       <div class="field"><label>Goal (optional)</label>
         <select class="select" v-model="form.goal_id"><option value="">None</option><option v-for="g in data.goals" :key="g.id" :value="g.id">{{ g.title }}</option></select>
       </div>
-      <template #footer><button class="btn ghost" @click="modalOpen = false">Cancel</button><button class="btn primary" :disabled="!form.title?.trim()" @click="save">{{ editingId ? 'Save' : 'Create habit' }}</button></template>
+      <template #footer><button v-if="editingId" class="btn icon danger trash" :title="'Delete habit'" aria-label="Delete habit" @click="removeEditing"><Trash2 :size="18" /></button><span class="spacer"></span><button class="btn ghost" @click="modalOpen = false">Cancel</button><button class="btn primary" :disabled="!form.title?.trim()" @click="save">{{ editingId ? 'Save' : 'Create habit' }}</button></template>
     </Modal>
   </div>
 </template>

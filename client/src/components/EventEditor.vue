@@ -1,6 +1,6 @@
 <script setup>
 import { ref, watch, computed } from 'vue';
-import { Repeat, PauseCircle, PlayCircle, Plus } from 'lucide-vue-next';
+import { Repeat, PauseCircle, PlayCircle, Plus, Trash2 } from 'lucide-vue-next';
 import Modal from './Modal.vue';
 import { useData } from '../stores/data.js';
 import { useApp } from '../stores/app.js';
@@ -212,8 +212,7 @@ const today = localDate();
     <div class="row"><button class="switch" :class="{ on: form.is_private }" @click="form.is_private = !form.is_private"></button><span class="small">Private: never shown on group calendars</span></div>
     <div class="field"><label>Notes</label><textarea class="textarea" v-model="form.notes" placeholder="Agenda, location, links"></textarea></div>
     <template #footer>
-      <button v-if="event?.id" class="btn danger" @click="remove">Delete</button>
-      <span class="spacer"></span>
+      <button v-if="event?.id" class="btn icon danger trash" :title="'Delete event'" aria-label="Delete event" @click="remove"><Trash2 :size="18" /></button><span class="spacer"></span>
       <button class="btn ghost" @click="emit('close')">Cancel</button>
       <button class="btn primary" @click="save">Save</button>
     </template>

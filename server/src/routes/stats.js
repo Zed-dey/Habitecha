@@ -1,11 +1,12 @@
 import { one, many } from '../db.js';
+import { recordMisses } from '../misses.js';
 import { addDays, today, tzOffset, localDay, dayRange, weekStart } from '../util.js';
 import { habitStreak, bestStreak } from '../streak.js';
 
 // Streaks live in ../streak.js (shared with the client).
 
 // ---------- XP ----------
-export const XP = { task: 10, habit: 5, focusPerMin: 0.6, stepGoal: 10, waterGoal: 5, review: 20, workout: 15, journal: 5, plan: 10 };
+export const XP = { task: 10, habit: 5, focusPerMin: 0.6, stepGoal: 10, waterGoal: 5, review: 20, workout: 15, journal: 5, plan: 10, missedTask: -5, missedHabit: -5 };
 
 export function levelFor(xp) {
   // Level n starts at 100 * n(n-1)/2 XP: 0, 100, 300, 600, 1000 ...
@@ -28,14 +29,17 @@ async function xpBetween(userId, from, to, offset) {
       (SELECT count(*) FROM reviews WHERE user_id = $1 AND day BETWEEN $2 AND $3) AS reviews,
       (SELECT count(*) FROM workouts WHERE user_id = $1 AND day BETWEEN $2 AND $3) AS workouts,
       (SELECT count(*) FROM journal WHERE user_id = $1 AND day BETWEEN $2 AND $3) AS journal,
-      (SELECT count(*) FROM day_plans WHERE user_id = $1 AND day BETWEEN $2 AND $3) AS plans`,
+      (SELECT count(*) FROM day_plans WHERE user_id = $1 AND day BETWEEN $2 AND $3) AS plans,
+      (SELECT COALESCE(sum(count),0) FROM xp_misses WHERE user_id = $1 AND kind = 'task' AND day BETWEEN $2 AND $3) AS missed_tasks,
+      (SELECT COALESCE(sum(count),0) FROM xp_misses WHERE user_id = $1 AND kind = 'habit' AND day BETWEEN $2 AND $3) AS missed_habits`,
     [userId, from, to, offset],
   );
   const xp = Math.round(
     r.tasks * XP.task + r.habits * XP.habit + r.focus_min * XP.focusPerMin + r.step_goal_days * XP.stepGoal +
       r.water_goal_days * XP.waterGoal + r.reviews * XP.review + r.workouts * XP.workout + r.journal * XP.journal + r.plans * XP.plan,
   );
-  return { xp, counts: r };
+  const lost = Number(r.missed_tasks) * -XP.missedTask + Number(r.missed_habits) * -XP.missedHabit;
+  return { xp: xp - lost, earned: xp, lost, counts: r };
 }
 
 const BADGES = [
@@ -74,8 +78,9 @@ export default async function statsRoutes(app) {
     const uid = req.user.id;
     const t = today(req);
     const off = tzOffset(req);
-    const all = await xpBetween(uid, '1900-01-01', '2999-12-31', off);
     const ws = (await one('SELECT week_start FROM users WHERE id = $1', [uid]))?.week_start ?? 1;
+    await recordMisses(uid, t, off, ws);
+    const all = await xpBetween(uid, '1900-01-01', '2999-12-31', off);
     const wk = await xpBetween(uid, weekStart(t, ws), t, off);
     const lastWk = await xpBetween(uid, addDays(weekStart(t, ws), -7), addDays(weekStart(t, ws), -1), off);
 
@@ -103,8 +108,18 @@ export default async function statsRoutes(app) {
     const s = { all: all.counts, bestStreak: best, focusSessions: extra.focus_sessions, maxSteps: extra.max_steps, groups: extra.groups };
     const badges = BADGES.map(({ test, ...b }) => ({ ...b, earned: test(s) }));
     return {
-      xp: all.xp,
-      ...levelFor(all.xp),
+      // Misses can take XP down, but never below zero.
+      xp: Math.max(0, all.xp),
+      ...levelFor(Math.max(0, all.xp)),
+      xp_earned: all.earned,
+      xp_lost: all.lost,
+      week_lost: wk.lost,
+      recent_misses: await many(
+        `SELECT m.kind, m.title, m.day, m.count, (h.id IS NOT NULL AND (h.per_week < 7 OR h.days IS NOT NULL)) AS weekly
+         FROM xp_misses m LEFT JOIN habits h ON m.kind = 'habit' AND h.id = m.ref_id
+         WHERE m.user_id = $1 AND m.day >= $2 ORDER BY m.day DESC, m.created_at DESC LIMIT 12`,
+        [uid, addDays(t, -14)],
+      ),
       weekly_score: wk.xp,
       last_week_score: lastWk.xp,
       week_counts: wk.counts,
