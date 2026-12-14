@@ -58,6 +58,7 @@ async function copy(text, key) {
   copied.value = key;
   setTimeout(() => (copied.value = ''), 1600);
 }
+const origin = location.origin;
 const endpoint = computed(() => `${location.origin}/api/steps`);
 const curl = computed(() => `curl -X POST ${endpoint.value} \\\n  -H "Authorization: Bearer ${newToken.value?.token || '<token>'}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"date": "${localDate()}", "steps": 8421}'`);
 
@@ -162,32 +163,110 @@ const fmtSync = (meta) => (meta?.last_sync ? `Last synced ${relDay(localDate(new
 
       <section id="steps" class="card" style="--i: 3">
         <div class="card-title"><span class="icon-bubble"><Smartphone :size="17" /></span> iPhone step sync</div>
-        <p class="small muted">Web apps can't read Apple Health directly, so an iOS Shortcut sends your steps here a few times a day.</p>
-        <ol class="steps-guide">
-          <li>Create a personal token below and copy it.</li>
-          <li>In the <b>Shortcuts</b> app, make a shortcut: <b>Find Health Samples</b> (Steps, last 7 days) → <b>Calculate Statistics</b> (sum per day) → <b>Get Contents of URL</b>.</li>
-          <li>Set the URL to <code>{{ endpoint }}</code>, method <b>POST</b>, header <code>Authorization: Bearer &lt;token&gt;</code>, and a JSON body like <code>{"date": "YYYY-MM-DD", "steps": 8421}</code> (or a list of those).</li>
-          <li>Under <b>Automation</b>, add a <b>Time of Day</b> trigger (e.g. 9am, 1pm, 6pm, 10pm) with <b>Run Immediately</b> on.</li>
-        </ol>
-        <p class="tiny faint">Tip: iPhone and Apple Watch both count steps; compare with the Health app's total and filter by source if the numbers look doubled. Runs on a locked phone may not read Health data, which is why several runs a day help.</p>
-        <Transition name="collapse">
-          <div v-if="newToken"><div class="token-box">
-            <div class="small bold">Your new token. Copy it now: it won't be shown again.</div>
-            <div class="row code-row"><code class="token">{{ newToken.token }}</code><button class="btn sm" @click="copy(newToken.token, 'tok')"><Check v-if="copied === 'tok'" :size="14" /><Copy v-else :size="14" /></button></div>
-            <div class="small bold" style="margin-top: 8px">Test it from a terminal</div>
-            <div class="row code-row"><pre class="curl">{{ curl }}</pre><button class="btn sm" @click="copy(curl, 'curl')"><Check v-if="copied === 'curl'" :size="14" /><Copy v-else :size="14" /></button></div>
-          </div></div>
-        </Transition>
-        <div class="row wrap" style="gap: 8px; margin-top: 12px">
-          <button class="btn primary" @click="createToken"><KeyRound :size="16" /> Create token</button>
-        </div>
-        <TransitionGroup name="list" tag="div" class="col token-list">
-          <div v-for="tk in data.tokens" :key="tk.id" class="row token-row">
-            <KeyRound :size="15" class="faint" />
-            <div class="spacer"><div class="small bold">{{ tk.name }} <code class="tiny">{{ tk.prefix }}…</code></div><div class="tiny faint">{{ tk.last_used_at ? `Last used ${relDay(localDate(new Date(tk.last_used_at))).toLowerCase()}` : 'Never used' }}</div></div>
-            <button class="btn sm ghost danger" @click="revoke(tk)">Revoke</button>
+        <p class="small muted">Web apps can't read Apple Health, so a small Shortcut on your iPhone reads today's steps and sends them here. You build it once (about 5 minutes), then an automation runs it a few times a day.</p>
+
+        <div class="sg-step">
+          <div class="sg-num">1</div>
+          <div class="sg-body">
+            <div class="bold">Check your phone can reach Habitecha</div>
+            <p class="small muted">On your iPhone, open Safari and go to <code>{{ origin }}</code>. If the app loads, the Shortcut can reach it too. If it doesn't, the phone needs to be on the same network as the server (or your VPN, e.g. Tailscale), or the server needs a public address.</p>
           </div>
-        </TransitionGroup>
+        </div>
+
+        <div class="sg-step">
+          <div class="sg-num">2</div>
+          <div class="sg-body">
+            <div class="bold">Create a token</div>
+            <p class="small muted">The token lets the Shortcut send steps to your account without your password. It's shown once, so copy it somewhere you can paste on your phone (e.g. Notes) or do the next steps with this page open on the phone.</p>
+            <Transition name="collapse">
+              <div v-if="newToken"><div class="token-box">
+                <div class="small bold">Your new token. Copy it now: it won't be shown again.</div>
+                <div class="row code-row"><code class="token">{{ newToken.token }}</code><button class="btn sm" @click="copy(newToken.token, 'tok')"><Check v-if="copied === 'tok'" :size="14" /><Copy v-else :size="14" /></button></div>
+              </div></div>
+            </Transition>
+            <div class="row wrap" style="gap: 8px; margin-top: 10px">
+              <button class="btn primary" @click="createToken"><KeyRound :size="16" /> Create token</button>
+            </div>
+            <TransitionGroup name="list" tag="div" class="col token-list">
+              <div v-for="tk in data.tokens" :key="tk.id" class="row token-row">
+                <KeyRound :size="15" class="faint" />
+                <div class="spacer"><div class="small bold">{{ tk.name }} <code class="tiny">{{ tk.prefix }}…</code></div><div class="tiny" :class="tk.last_used_at ? 'synced' : 'faint'">{{ tk.last_used_at ? `Last synced ${relDay(localDate(new Date(tk.last_used_at))).toLowerCase()} at ${new Date(tk.last_used_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : 'Not used yet' }}</div></div>
+                <button class="btn sm ghost danger" @click="revoke(tk)">Revoke</button>
+              </div>
+            </TransitionGroup>
+          </div>
+        </div>
+
+        <div class="sg-step">
+          <div class="sg-num">3</div>
+          <div class="sg-body">
+            <div class="bold">Build the Shortcut</div>
+            <p class="small muted">Open the <b>Shortcuts</b> app → <b>+</b> (top right) → name it <b>Habitecha steps</b>. Tap <b>Add Action</b>, search for each action below by name and add them in this order. Grey boxes show what to tap and fill in.</p>
+
+            <div class="sc-action" style="--a: #e5484d">
+              <div class="sc-head"><span class="sc-icon">♥</span> Find Health Samples</div>
+              <div class="sc-line">Find <b>All Health Samples</b> where</div>
+              <div class="sc-line"><span class="sc-pill">Type</span> is <span class="sc-pill">Steps</span></div>
+              <div class="sc-line">tap <b>Add Filter</b> → <span class="sc-pill">Start Date</span> is <span class="sc-pill">Today</span></div>
+              <div class="sc-line">Group By <span class="sc-pill">Day</span></div>
+              <div class="sc-note">Grouping by day gives one total for today, counted the way the Health app counts it (iPhone and Apple Watch aren't added twice).</div>
+            </div>
+
+            <div class="sc-action" style="--a: #8e8e93">
+              <div class="sc-head"><span class="sc-icon">∑</span> Calculate Statistics</div>
+              <div class="sc-line">Calculate <span class="sc-pill">Sum</span> of <span class="sc-var">Health Samples</span></div>
+            </div>
+
+            <div class="sc-action" style="--a: #f5a524">
+              <div class="sc-head"><span class="sc-icon">🗓</span> Format Date</div>
+              <div class="sc-line">Format <span class="sc-var">Current Date</span></div>
+              <div class="sc-line">tap the arrow ▸ → Date Format <span class="sc-pill">Custom</span>, Time Format <span class="sc-pill">None</span></div>
+              <div class="sc-line">Format String <span class="sc-pill mono">yyyy-MM-dd</span> <button class="btn xs" @click="copy('yyyy-MM-dd', 'fmt')"><Check v-if="copied === 'fmt'" :size="12" /><Copy v-else :size="12" /></button></div>
+            </div>
+
+            <div class="sc-action" style="--a: #3b86d6">
+              <div class="sc-head"><span class="sc-icon">⇄</span> Get Contents of URL</div>
+              <div class="sc-line">Get contents of <span class="sc-pill mono wrap">{{ endpoint }}</span> <button class="btn xs" @click="copy(endpoint, 'url')"><Check v-if="copied === 'url'" :size="12" /><Copy v-else :size="12" /></button></div>
+              <div class="sc-line">tap the arrow ▸ to show more:</div>
+              <div class="sc-line">Method <span class="sc-pill">POST</span></div>
+              <div class="sc-line">Headers → <b>Add new header</b>:</div>
+              <div class="sc-kv"><span class="sc-pill mono">Authorization</span><span class="sc-pill mono wrap">Bearer {{ newToken?.token || 'hab_…your token…' }}</span><button v-if="newToken" class="btn xs" @click="copy(`Bearer ${newToken.token}`, 'hdr')"><Check v-if="copied === 'hdr'" :size="12" /><Copy v-else :size="12" /></button></div>
+              <div class="sc-line">Request Body <span class="sc-pill">JSON</span> → <b>Add new field</b> twice:</div>
+              <div class="sc-kv"><span class="sc-type">Text</span><span class="sc-pill mono">date</span><span class="sc-var">Formatted Date</span></div>
+              <div class="sc-kv"><span class="sc-type">Number</span><span class="sc-pill mono">steps</span><span class="sc-var">Statistics Result</span></div>
+              <div class="sc-note">Blue values are "magic variables": tap the value field, then pick the output of the earlier action from the bar above the keyboard. Write <b>Bearer</b>, a space, then paste the token.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sg-step">
+          <div class="sg-num">4</div>
+          <div class="sg-body">
+            <div class="bold">Test it</div>
+            <p class="small muted">Tap <b>▶</b> at the bottom of the Shortcut. The first time, iPhone asks to allow access to Health (allow Steps) and to connect to your server (Allow). It should finish with <code>{"ok":true,"saved":1}</code>, your steps appear on the Health page, and the token above shows <span class="synced">Last synced today</span>.</p>
+          </div>
+        </div>
+
+        <div class="sg-step">
+          <div class="sg-num">5</div>
+          <div class="sg-body">
+            <div class="bold">Run it automatically</div>
+            <p class="small muted">In Shortcuts, open the <b>Automation</b> tab → <b>+</b> → <b>Time of Day</b>. Pick a time, <b>Daily</b>, choose <b>Run Immediately</b> (and turn off <b>Notify When Run</b>), then <b>Next</b> → pick <b>Habitecha steps</b>. Make 3–4 of these, e.g. 9am, 1pm, 6pm and 10pm: each run replaces today's number with the latest total, and iPhone can't read Health while it's locked, so a few runs make sure one gets through.</p>
+          </div>
+        </div>
+
+        <details class="sg-help">
+          <summary class="small bold">Something not working?</summary>
+          <ul class="small muted">
+            <li><b>"Could not connect to the server"</b>: the phone can't reach <code>{{ origin }}</code> (see step 1).</li>
+            <li><b>"Token not recognised or revoked"</b> or <b>"Personal API token required"</b>: check the header is named exactly <code>Authorization</code> and the value is <code>Bearer </code> + the token with no extra spaces. If in doubt, create a new token.</li>
+            <li><b><code>"saved":0</code></b>: the date isn't in <code>yyyy-MM-dd</code> form, or steps is empty. Check the Format Date action and that the body fields use the variables, not typed text.</li>
+            <li><b>Steps look doubled</b>: make sure <b>Group By: Day</b> is set in Find Health Samples.</li>
+            <li><b>Some runs fail or send 0 steps</b>: iPhone doesn't let Shortcuts read Health data while the phone is locked, so a run at that moment can't get your steps. That's why step 5 uses several times a day; the next run catches up.</li>
+          </ul>
+          <div class="small bold" style="margin-top: 8px">Test from a computer instead</div>
+          <div class="row code-row"><pre class="curl">{{ curl }}</pre><button class="btn sm" @click="copy(curl, 'curl')"><Check v-if="copied === 'curl'" :size="14" /><Copy v-else :size="14" /></button></div>
+        </details>
       </section>
 
       <section class="card" style="--i: 4">
@@ -261,7 +340,27 @@ const fmtSync = (meta) => (meta?.last_sync ? `Last synced ${relDay(localDate(new
 .theme-opt.light { background: #ffffff; color: #1c1b19; }
 .theme-opt.dark { background: #1b1b19; color: #ecebe7; }
 .theme-opt.active { border-color: var(--text); }
-.steps-guide { margin: 12px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--text-2); }
+.sg-step { display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid var(--border); }
+.sg-step:first-of-type { border-top: none; }
+.sg-num { flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); font-weight: 650; font-size: 14px; }
+.sg-body { flex: 1; min-width: 0; }
+.sg-body p { margin: 4px 0 0; }
+.synced { color: var(--accent); font-weight: 600; }
+.sc-action { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.sc-head { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+.sc-icon { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; background: var(--a); color: #fff; font-size: 13px; }
+.sc-line, .sc-kv { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--text-2); }
+.sc-kv { padding-left: 12px; }
+.sc-pill { padding: 2px 8px; border-radius: 7px; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-weight: 600; font-size: 13px; }
+.sc-pill.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.sc-pill.wrap { word-break: break-all; }
+.sc-var { padding: 2px 8px; border-radius: 7px; background: color-mix(in srgb, var(--water) 16%, var(--surface)); color: var(--water); font-weight: 600; font-size: 13px; }
+.sc-type { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); font-weight: 700; min-width: 54px; }
+.sc-note { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+.btn.xs { padding: 3px 6px; min-height: 0; border-radius: 7px; }
+.sg-help { margin-top: 6px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
+.sg-help summary { cursor: pointer; }
+.sg-help ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
 code { font-size: 12.5px; background: var(--surface-2); padding: 1px 6px; border-radius: 6px; word-break: break-all; }
 .token-box { margin-top: 14px; padding: 14px; border-radius: 14px; background: color-mix(in srgb, var(--mint) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--mint) 35%, transparent); overflow: hidden; }
 .code-row { gap: 8px; margin-top: 6px; align-items: flex-start; }
