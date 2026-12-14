@@ -1,10 +1,12 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { Footprints, Droplets, Dumbbell, Smartphone, Plus, Trash2, Pencil, Check, Flame, Route, X } from 'lucide-vue-next';
 import { useApp } from '../stores/app.js';
 import { useData } from '../stores/data.js';
 import { today, addDays, range, parseDay, relDay, fmtTime, fmtDuration, fmtLongDate } from '../lib/date.js';
 import { confettiFrom } from '../lib/confetti.js';
+import { BUILT_IN_WORKOUTS, workoutTypes } from '../lib/workouts.js';
 import ProgressRing from '../components/ProgressRing.vue';
 import CountUp from '../components/CountUp.vue';
 import BarChart from '../components/BarChart.vue';
@@ -15,8 +17,16 @@ import WeightCard from '../components/WeightCard.vue';
 
 const app = useApp();
 const data = useData();
+const route = useRoute();
+const router = useRouter();
 const t = today();
-onMounted(() => data.ensure('workouts'));
+onMounted(() => {
+  data.ensure('workouts');
+  if (route.query.log) {
+    openWorkout(String(route.query.log));
+    router.replace({ query: {} });
+  }
+});
 
 // ---------- Steps ----------
 const stepGoal = computed(() => app.user?.step_goal || 8000);
@@ -60,20 +70,15 @@ const waterBars = computed(() => range(addDays(t, -6), t).map((d) => ({
 })));
 
 // ---------- Workouts ----------
-const BUILT_IN = [
-  { v: 'Run', e: '🏃' }, { v: 'Walk', e: '🚶' }, { v: 'Cycling', e: '🚴' }, { v: 'Strength', e: '🏋️' },
-  { v: 'Yoga', e: '🧘' }, { v: 'Pilates', e: '🤸' }, { v: 'Swim', e: '🏊' }, { v: 'HIIT', e: '⚡' }, { v: 'Sport', e: '⚽' },
-];
-const custom = computed(() => (app.user?.workout_types || []).map((c) => ({ v: c.name, e: c.emoji, custom: true })));
-const TYPES = computed(() => [...BUILT_IN, ...custom.value]);
+const TYPES = computed(() => workoutTypes(app.user));
 const emojiFor = (type) => {
   const lower = type?.toLowerCase() || '';
-  return (TYPES.value.find((x) => x.v.toLowerCase() === lower) || BUILT_IN.find((x) => lower.includes(x.v.toLowerCase())))?.e || '💪';
+  return (TYPES.value.find((x) => x.v.toLowerCase() === lower) || BUILT_IN_WORKOUTS.find((x) => lower.includes(x.v.toLowerCase())))?.e || '💪';
 };
 const wOpen = ref(false);
 const wForm = ref({});
-function openWorkout() {
-  wForm.value = { type: 'Run', day: t, duration_min: 30, distance_km: '', calories: '', notes: '' };
+function openWorkout(type) {
+  wForm.value = { type: typeof type === 'string' ? type : 'Run', day: t, duration_min: 30, distance_km: '', calories: '', notes: '' };
   adding.value = false;
   wOpen.value = true;
 }

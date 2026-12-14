@@ -103,8 +103,8 @@ export const useData = defineStore('data', {
     /** Called for every live-update message */
     async refresh(entity) {
       const map = {
-        tasks: ['tasks'], goals: ['goals'], habits: ['habits'], habit_checks: ['checks'], workouts: ['workouts'],
-        steps: ['steps'], water: ['water'], weights: ['weights'], focus: ['focus'], journal: ['journal'], reviews: ['reviews'],
+        tasks: ['tasks'], goals: ['goals'], habits: ['habits'], habit_checks: ['checks'], workouts: ['workouts', 'goals'],
+        steps: ['steps'], water: ['water'], weights: ['weights', 'goals'], focus: ['focus'], journal: ['journal'], reviews: ['reviews'],
         groups: ['groups', 'invites'],
       };
       try {
@@ -196,6 +196,11 @@ export const useData = defineStore('data', {
       // The server blocks calendar time for tasks with a time (see syncTaskBlock).
       if (entity === 'tasks' && body && ['due_date', 'due_time', 'estimate_min', 'title'].some((k) => k in body)) this.reloadEvents().catch(() => {});
       if (['tasks', 'water', 'workouts', 'journal', 'reviews'].includes(entity)) useApp().loadStats().catch(() => {});
+      // Measured goals read their current value from workouts and weights.
+      if (['goals', 'workouts'].includes(entity)) this.reloadGoals();
+    },
+    reloadGoals() {
+      if (this.loaded.goals) this.load('goals').catch(() => {});
     },
 
     // ---------- specific ----------
@@ -228,12 +233,14 @@ export const useData = defineStore('data', {
       const i = this.weights.findIndex((w) => w.day === day);
       if (i >= 0) this.weights[i] = row;
       else this.weights = [...this.weights, row].sort((a, b) => a.day.localeCompare(b.day));
+      this.reloadGoals();
       return row;
     },
     async removeWeight(day) {
       const before = this.weights;
       this.weights = this.weights.filter((w) => w.day !== day);
       try { await api.del(`/weights/${day}`); } catch (e) { this.weights = before; throw e; }
+      this.reloadGoals();
     },
     async removeFocus(id) {
       const before = this.focus;

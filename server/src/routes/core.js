@@ -10,9 +10,67 @@ export default async function coreRoutes(app) {
   crud(app, {
     path: 'goals',
     table: 'goals',
-    fields: ['title', 'description', 'horizon', 'target_date', 'color'],
+    fields: ['title', 'description', 'horizon', 'target_date', 'color', 'measure', 'unit', 'start_value', 'target_value', 'workout_type', 'started_on'],
     required: ['title'],
     order: 'created_at ASC',
+    list: false,
+    transform: (d) => {
+      if ('measure' in d && !['tasks', 'number', 'weight', 'workout'].includes(d.measure)) throw httpError(400, 'Unknown way to measure a goal');
+      for (const k of ['start_value', 'target_value']) {
+        if (k in d && d[k] !== null) {
+          d[k] = Number(String(d[k]).replace(',', '.'));
+          if (!Number.isFinite(d[k])) throw httpError(400, `${k.replace('_', ' ')} must be a number`);
+        }
+      }
+      if ('unit' in d && d.unit !== null) d.unit = String(d.unit).trim().slice(0, 20) || null;
+      if ('workout_type' in d && d.workout_type !== null) d.workout_type = String(d.workout_type).trim().slice(0, 30) || null;
+      if ('started_on' in d && d.started_on !== null && !ISO_DAY.test(d.started_on)) throw httpError(400, 'Bad start date');
+      return d;
+    },
+  });
+
+  // Goals come with their current value, worked out from what the goal measures.
+  app.get('/api/goals', { preHandler: app.auth }, async (req) =>
+    many(
+      `SELECT g.*, cur.value AS current, cur.day AS current_day,
+         CASE WHEN g.measure = 'number' THEN (
+           SELECT coalesce(json_agg(json_build_object('id', e.id, 'day', e.day, 'value', e.value) ORDER BY e.day, e.created_at), '[]')
+           FROM goal_entries e WHERE e.goal_id = g.id) END AS entries
+       FROM goals g
+       LEFT JOIN LATERAL (
+         SELECT * FROM (
+           (SELECT e.value, e.day FROM goal_entries e WHERE g.measure = 'number' AND e.goal_id = g.id ORDER BY e.day DESC, e.created_at DESC LIMIT 1)
+           UNION ALL
+           (SELECT w.kg, w.day FROM weights w WHERE g.measure = 'weight' AND w.user_id = g.user_id ORDER BY w.day DESC LIMIT 1)
+           UNION ALL
+           (SELECT w.distance_km, w.day FROM workouts w
+             WHERE g.measure = 'workout' AND w.user_id = g.user_id AND w.distance_km IS NOT NULL
+               AND lower(w.type) = lower(g.workout_type) AND w.day >= g.started_on
+             ORDER BY w.distance_km DESC, w.day DESC LIMIT 1)
+         ) x LIMIT 1
+       ) cur ON true
+       WHERE g.user_id = $1 ORDER BY g.created_at ASC`,
+      [req.user.id],
+    ),
+  );
+
+  // Values logged for "a number you update" goals.
+  crud(app, {
+    path: 'goal-entries',
+    table: 'goal_entries',
+    fields: ['goal_id', 'day', 'value'],
+    required: ['goal_id', 'day', 'value'],
+    refs: { goal_id: 'goals' },
+    entity: 'goals',
+    list: false,
+    transform: (d) => {
+      if ('value' in d) {
+        d.value = Number(String(d.value).replace(',', '.'));
+        if (!Number.isFinite(d.value)) throw httpError(400, 'value must be a number');
+      }
+      if ('day' in d && !ISO_DAY.test(d.day)) throw httpError(400, 'Bad day');
+      return d;
+    },
   });
 
   crud(app, {
