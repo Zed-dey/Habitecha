@@ -159,7 +159,7 @@ const recent = computed(() => data.workouts.slice(0, 10));
           <div v-for="w in recent" :key="w.id" class="workout">
             <span class="w-emoji">{{ emojiFor(w.type) }}</span>
             <div class="w-body">
-              <div class="bold">{{ w.type }} <span v-if="w.source === 'strava'" class="chip amber tiny">Strava</span></div>
+              <div class="bold">{{ w.type }}</div>
               <div class="tiny faint">{{ relDay(w.day) }}<template v-if="w.notes"> · {{ w.notes }}</template></div>
             </div>
             <span class="chip">{{ fmtDuration(w.duration_min) }}</span>
@@ -167,7 +167,7 @@ const recent = computed(() => data.workouts.slice(0, 10));
             <button class="btn icon sm ghost" @click="data.remove('workouts', w.id).catch(app.error)"><Trash2 :size="14" /></button>
           </div>
         </TransitionGroup>
-        <div v-if="!recent.length" class="empty"><span class="emoji">🏃</span><h3>No workouts yet</h3><p class="small">Log one, or connect Strava in settings.</p></div>
+        <div v-if="!recent.length" class="empty"><span class="emoji">🏃</span><h3>No workouts yet</h3><p class="small">Tap Log workout to add one.</p></div>
       </section>
     </div>
 

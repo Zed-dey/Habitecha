@@ -106,7 +106,7 @@ function logout() {
 
 onMounted(async () => {
   await Promise.all([data.load('tokens'), data.load('integrations')]).catch(() => {});
-  if (route.query.connected) app.toast(`${route.query.connected === 'google' ? 'Google Calendar' : 'Strava'} connected`, 'success', { icon: '🔌' });
+  if (route.query.connected) app.toast('Google Calendar connected', 'success', { icon: '🔌' });
   if (route.query.error) app.toast(`Connection failed: ${route.query.error}`, 'error');
   if (route.hash) setTimeout(() => document.querySelector(route.hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
 });
@@ -304,15 +304,6 @@ const fmtSync = (meta) => (meta?.last_sync ? `Last synced ${relDay(localDate(new
               <button class="btn sm ghost" @click="disconnect('ics')">Remove</button>
             </template>
             <div v-else class="row" style="gap: 6px; min-width: 260px"><input class="input" v-model="icsUrl" placeholder="webcal://… or https://….ics" /><button class="btn sm primary" :disabled="!icsUrl || busy === 'ics'" @click="saveIcs">Add</button></div>
-          </div>
-          <div class="integ">
-            <span class="i-logo">🧡</span>
-            <div class="spacer"><div class="bold">Strava</div><div class="tiny faint">{{ data.integrations.strava.connected ? fmtSync(data.integrations.strava.meta) : data.integrations.strava.configured ? 'Import your workouts from the last 60 days' : 'Needs STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET on the server' }}</div></div>
-            <template v-if="data.integrations.strava.connected">
-              <button class="btn sm" :disabled="busy === 'strava'" @click="sync('strava')"><RefreshCw :size="14" :class="{ spin: busy === 'strava' }" /> Sync</button>
-              <button class="btn sm ghost" @click="disconnect('strava')">Disconnect</button>
-            </template>
-            <button v-else class="btn sm primary" :disabled="!data.integrations.strava.configured" @click="connect('strava')">Connect</button>
           </div>
           <div class="integ">
             <span class="i-logo"><Wand2 :size="20" /></span>

@@ -62,7 +62,6 @@ The latest value per day wins, so re-sending a week is safe. Steps can also be e
 | AI assistant | `ANTHROPIC_API_KEY` | "Plan my day" and weekly summaries. Without a key a built-in planner and template summary are used. |
 | Google Calendar | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Redirect URI `$PUBLIC_URL/api/integrations/google/callback` |
 | Apple / any calendar | — | Paste a public or secret ICS URL in Settings |
-| Strava | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Imports activities as workouts |
 
 ## Privacy in groups
 

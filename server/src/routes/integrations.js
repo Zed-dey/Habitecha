@@ -23,21 +23,7 @@ const providers = {
     clientId: () => env.GOOGLE_CLIENT_ID,
     clientSecret: () => env.GOOGLE_CLIENT_SECRET,
   },
-  strava: {
-    configured: () => Boolean(env.STRAVA_CLIENT_ID && env.STRAVA_CLIENT_SECRET),
-    authUrl: (state) =>
-      `https://www.strava.com/oauth/authorize?${new URLSearchParams({
-        client_id: env.STRAVA_CLIENT_ID,
-        redirect_uri: `${publicUrl()}/api/integrations/strava/callback`,
-        response_type: 'code',
-        approval_prompt: 'auto',
-        scope: 'activity:read_all',
-        state,
-      })}`,
-    tokenUrl: 'https://www.strava.com/oauth/token',
-    clientId: () => env.STRAVA_CLIENT_ID,
-    clientSecret: () => env.STRAVA_CLIENT_SECRET,
-  },
+
 };
 
 async function exchange(provider, params) {
@@ -118,38 +104,6 @@ export async function syncGoogle(userId) {
   return n;
 }
 
-export async function syncStrava(userId) {
-  const token = await accessToken(userId, 'strava');
-  const after = Math.floor((Date.now() - 60 * 86400000) / 1000);
-  const res = await fetch(`https://www.strava.com/api/v3/athlete/activities?after=${after}&per_page=100`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  const data = await res.json();
-  if (!res.ok) throw httpError(502, `Strava error: ${data.message || res.status}`);
-  let n = 0;
-  for (const a of data) {
-    await q(
-      `INSERT INTO workouts (user_id, day, type, duration_min, distance_km, calories, source, external_id, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, 'strava', $7, $8)
-       ON CONFLICT (user_id, source, external_id) WHERE external_id IS NOT NULL
-       DO UPDATE SET type = EXCLUDED.type, duration_min = EXCLUDED.duration_min, distance_km = EXCLUDED.distance_km, notes = EXCLUDED.notes`,
-      [
-        userId,
-        String(a.start_date_local).slice(0, 10),
-        a.sport_type || a.type || 'Workout',
-        Math.max(1, Math.round((a.moving_time || 0) / 60)),
-        a.distance ? Math.round(a.distance / 10) / 100 : null,
-        a.calories ? Math.round(a.calories) : null,
-        String(a.id),
-        a.name || null,
-      ],
-    );
-    n++;
-  }
-  await markSynced(userId, 'strava', n);
-  return n;
-}
-
 export async function syncIcs(userId) {
   const row = await one(`SELECT meta FROM integrations WHERE user_id = $1 AND provider = 'ics'`, [userId]);
   if (!row?.meta?.url) throw httpError(400, 'No calendar feed URL saved');
@@ -179,7 +133,7 @@ export async function syncIcs(userId) {
   return n;
 }
 
-const syncers = { google: syncGoogle, strava: syncStrava, ics: syncIcs };
+const syncers = { google: syncGoogle, ics: syncIcs };
 
 export default async function integrationRoutes(app) {
   app.get('/api/integrations', { preHandler: app.auth }, async (req) => {
@@ -187,7 +141,6 @@ export default async function integrationRoutes(app) {
     const by = Object.fromEntries(rows.map((r) => [r.provider, r]));
     return {
       google: { configured: providers.google.configured(), connected: Boolean(by.google), meta: by.google?.meta || {} },
-      strava: { configured: providers.strava.configured(), connected: Boolean(by.strava), meta: by.strava?.meta || {} },
       ics: { configured: true, connected: Boolean(by.ics), meta: by.ics?.meta || {} },
       ai: { configured: Boolean(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN) },
     };
@@ -213,8 +166,8 @@ export default async function integrationRoutes(app) {
         code: req.query.code,
         redirect_uri: `${publicUrl()}/api/integrations/${provider}/callback`,
       });
-      await saveTokens(state.id, provider, data, provider === 'strava' ? { athlete: data.athlete?.firstname } : {});
-      syncers[provider](state.id).then(() => changed(state.id, provider === 'strava' ? 'workouts' : 'events')).catch((e) => req.log.warn(e));
+      await saveTokens(state.id, provider, data);
+      syncers[provider](state.id).then(() => changed(state.id, 'events')).catch((e) => req.log.warn(e));
       return reply.redirect(`/settings?connected=${provider}`);
     } catch (e) {
       req.log.warn(e);
@@ -239,7 +192,7 @@ export default async function integrationRoutes(app) {
     const fn = syncers[req.params.provider];
     if (!fn) throw httpError(404, 'Unknown provider');
     const n = await fn(req.user.id);
-    changed(req.user.id, req.params.provider === 'strava' ? 'workouts' : 'events', { groups: true });
+    changed(req.user.id, 'events', { groups: true });
     return { ok: true, imported: n };
   });
 
