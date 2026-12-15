@@ -32,7 +32,19 @@ onMounted(() => {
 // ---------- Steps ----------
 const stepGoal = computed(() => app.user?.step_goal || 8000);
 const stepsToday = computed(() => data.stepsByDay[t] || 0);
-const stepSource = computed(() => data.steps.find((s) => s.day === t)?.source);
+const todaySteps = computed(() => data.steps.find((s) => s.day === t));
+const stepSource = computed(() => todaySteps.value?.source);
+// A typed-in number is kept over a lower iPhone count; show what the phone said and let the user switch back.
+const phoneDiffers = computed(() => {
+  const r = todaySteps.value;
+  return r && r.source === 'manual' && r.phone_steps != null && r.phone_steps !== r.steps ? r.phone_steps : null;
+});
+async function usePhoneCount() {
+  try {
+    await data.usePhoneSteps(t);
+    app.toast('Using your iPhone\'s count', 'success', { icon: '📱' });
+  } catch (e) { app.error(e); }
+}
 const editingSteps = ref(false);
 const stepInput = ref('');
 const stepDay = ref(t);
@@ -133,7 +145,12 @@ const recent = computed(() => data.workouts.slice(0, 10));
       <section class="card steps-card" style="--i: 0">
         <div class="card-title"><span class="icon-bubble green"><Footprints :size="17" /></span> Steps
           <span class="spacer"></span>
-          <span v-if="stepSource" class="chip" :class="stepSource === 'ios' ? 'cyan' : ''"><Smartphone v-if="stepSource === 'ios'" :size="12" />{{ stepSource === 'ios' ? 'Synced from iPhone' : 'Manual' }}</span>
+          <span v-if="stepSource" class="chip" :class="stepSource === 'ios' ? 'cyan' : ''"><Smartphone v-if="stepSource === 'ios'" :size="12" />{{ stepSource === 'ios' ? 'Synced from iPhone' : 'Typed in' }}</span>
+        </div>
+        <div v-if="phoneDiffers != null" class="phone-note">
+          <Smartphone :size="15" />
+          <span class="spacer small">Showing the {{ stepsToday.toLocaleString() }} you typed in. Your iPhone counted <b>{{ phoneDiffers.toLocaleString() }}</b>.</span>
+          <button class="btn sm" @click="usePhoneCount">Use iPhone count</button>
         </div>
         <div class="steps-main">
           <ProgressRing :value="stepsToday / stepGoal" :size="150" :stroke="14" :gradient="['var(--mint)']">
@@ -266,6 +283,8 @@ const recent = computed(() => data.workouts.slice(0, 10));
 .workout { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); flex-wrap: wrap; }
 .w-emoji { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-size: 20px; background: var(--surface); border: 1px solid var(--border); }
 .w-body { flex: 1; min-width: 0; }
+.phone-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 14px; border-radius: 12px; background: var(--surface-2); color: var(--text-2); }
+.phone-note .spacer { min-width: 180px; }
 .w-chips { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .workout { flex-wrap: nowrap !important; }
 .type-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }

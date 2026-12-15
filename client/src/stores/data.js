@@ -228,6 +228,12 @@ export const useData = defineStore('data', {
       else this.steps.push(row);
       useApp().loadStats().catch(() => {});
     },
+    async usePhoneSteps(day) {
+      const row = await api.post(`/steps/${day}/use-phone`, {});
+      const i = this.steps.findIndex((s) => s.day === day);
+      if (i >= 0) this.steps[i] = row;
+      useApp().loadStats().catch(() => {});
+    },
     async setWeight(day, kg) {
       const row = await api.put(`/weights/${day}`, { kg });
       const i = this.weights.findIndex((w) => w.day === day);

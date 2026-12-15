@@ -376,7 +376,21 @@ export default async function coreRoutes(app) {
   // ---------- Steps ----------
   app.get('/api/steps', { preHandler: app.auth }, async (req) => {
     const from = req.query.from || addDays(today(req), -60);
-    return many('SELECT day, steps, source FROM steps WHERE user_id = $1 AND day >= $2 ORDER BY day', [req.user.id, from]);
+    return many('SELECT day, steps, source, phone_steps FROM steps WHERE user_id = $1 AND day >= $2 ORDER BY day', [req.user.id, from]);
+  });
+
+  // Go back to the iPhone's count for a day after a typed-in number was kept.
+  app.post('/api/steps/:day/use-phone', { preHandler: app.auth }, async (req) => {
+    if (!ISO_DAY.test(req.params.day)) throw httpError(400, 'Bad day');
+    const row = await one(
+      `UPDATE steps SET steps = phone_steps, source = 'ios', updated_at = now()
+       WHERE user_id = $1 AND day = $2 AND phone_steps IS NOT NULL
+       RETURNING day, steps, source, phone_steps`,
+      [req.user.id, req.params.day],
+    );
+    if (!row) throw httpError(404, 'No iPhone count for that day yet');
+    changed(req.user.id, 'steps', { origin: origin(req) });
+    return row;
   });
 
   app.put('/api/steps/:day', { preHandler: app.auth }, async (req) => {
@@ -386,7 +400,7 @@ export default async function coreRoutes(app) {
     const row = await one(
       `INSERT INTO steps (user_id, day, steps, source) VALUES ($1, $2, $3, 'manual')
        ON CONFLICT (user_id, day) DO UPDATE SET steps = EXCLUDED.steps, source = 'manual', updated_at = now()
-       RETURNING day, steps, source`,
+       RETURNING day, steps, source, phone_steps`,
       [req.user.id, day, steps],
     );
     changed(req.user.id, 'steps', { origin: origin(req) });

@@ -68,8 +68,9 @@ export default async function tokenRoutes(app) {
       }
       // A higher count the user typed in for that day stays; otherwise the phone's count wins.
       const row = await one(
-        `INSERT INTO steps (user_id, day, steps, source) VALUES ($1, $2, $3, 'ios')
+        `INSERT INTO steps (user_id, day, steps, source, phone_steps) VALUES ($1, $2, $3, 'ios', $3)
          ON CONFLICT (user_id, day) DO UPDATE SET
+           phone_steps = EXCLUDED.phone_steps,
            steps  = CASE WHEN steps.source = 'manual' AND steps.steps > EXCLUDED.steps THEN steps.steps ELSE EXCLUDED.steps END,
            source = CASE WHEN steps.source = 'manual' AND steps.steps > EXCLUDED.steps THEN 'manual' ELSE 'ios' END,
            updated_at = now()

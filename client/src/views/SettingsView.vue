@@ -61,6 +61,8 @@ async function copy(text, key) {
 }
 const origin = location.origin;
 const whenUsed = (tk) => `${relDay(localDate(new Date(tk.last_used_at))).toLowerCase()} at ${new Date(tk.last_used_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+// The newest day in the last sync (a 7-day Shortcut sends one day per request).
+const lastDay = (tk) => (tk.last_result?.days || []).slice().sort((a, b) => a.date.localeCompare(b.date)).pop();
 const shortDate = (d) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const endpoint = computed(() => `${location.origin}/api/steps`);
 const curl = computed(() => `curl -X POST ${endpoint.value} \\\n  -H "Authorization: Bearer ${newToken.value?.token || '<token>'}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"date": "${localDate()}", "steps": 8421}'`);
@@ -198,7 +200,8 @@ const fmtSync = (meta) => (meta?.last_sync ? `Last synced ${relDay(localDate(new
                   <div class="small bold">{{ tk.name }} <code class="tiny">{{ tk.prefix }}…</code></div>
                   <div v-if="!tk.last_used_at" class="tiny faint">Not used yet</div>
                   <div v-else-if="tk.last_result && !tk.last_result.ok" class="tiny lost">Last try {{ whenUsed(tk) }}: nothing saved</div>
-                  <div v-else class="tiny synced">Last synced {{ whenUsed(tk) }}<template v-if="tk.last_result?.days?.length"> · {{ tk.last_result.days[0].steps.toLocaleString() }} steps for {{ shortDate(tk.last_result.days[0].date) }}</template></div>
+                  <div v-else class="tiny synced">Last synced {{ whenUsed(tk) }}<template v-if="lastDay(tk)"> · iPhone sent {{ (lastDay(tk).phone_steps ?? lastDay(tk).steps).toLocaleString() }} steps for {{ shortDate(lastDay(tk).date) }}</template></div>
+                  <div v-if="lastDay(tk)?.kept" class="tiny faint">Kept the {{ lastDay(tk).steps.toLocaleString() }} you typed in for that day (it's higher). Change it on the Health page.</div>
                 </div>
                 <button class="btn sm ghost danger" @click="revoke(tk)">Revoke</button>
               </div>
