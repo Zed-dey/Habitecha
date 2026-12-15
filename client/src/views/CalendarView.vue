@@ -222,11 +222,11 @@ const modes = computed(() => [{ value: 'day', label: 'Day' }, { value: '3day', l
       <Transition name="panel">
         <aside v-if="showTasks && source === 'me'" class="card task-panel">
           <div class="card-title">Unscheduled tasks <span class="chip">{{ unscheduled.length }}</span></div>
-          <p class="tiny faint hide-mobile" style="margin: -8px 0 12px">Drag a task onto the calendar to block time for it.</p>
+          <p class="tiny faint" style="margin: -8px 0 12px">{{ isMobile ? 'Tap a task to put it in the next free slot on this day.' : 'Drag a task onto the calendar to block time for it.' }}</p>
           <TransitionGroup name="list" tag="div" class="col drag-list">
             <div v-for="task in unscheduled" :key="task.id" class="drag-task" draggable="true"
               @dragstart="(e) => { e.dataTransfer.setData('text/task-id', task.id); e.dataTransfer.effectAllowed = 'copy'; }" @click="isMobile && quickSchedule(task)">
-              <GripVertical :size="15" class="grip" />
+              <GripVertical v-if="!isMobile" :size="15" class="grip" />
               <div class="dt-body">
                 <div class="dt-title">{{ task.title }}</div>
                 <div class="tiny faint dt-meta">

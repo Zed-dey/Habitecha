@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch, nextTick } from 'vue';
-import { Trash2, X, Plus } from 'lucide-vue-next';
+import { Trash2, X, Plus, Timer } from 'lucide-vue-next';
+import { useRouter } from 'vue-router';
 import CheckBox from './CheckBox.vue';
 import { subId, splitItems } from '../lib/subtasks.js';
 import Modal from './Modal.vue';
@@ -11,6 +12,11 @@ const props = defineProps({ open: Boolean, task: Object });
 const emit = defineEmits(['close']);
 const data = useData();
 const app = useApp();
+const router = useRouter();
+function startFocus() {
+  emit('close');
+  router.push({ path: '/focus', query: { task: props.task.id } });
+}
 const form = ref({});
 const saving = ref(false);
 const newItem = ref('');
@@ -107,7 +113,7 @@ async function save() {
     </div>
     <div class="field"><label>Notes</label><textarea class="textarea" v-model="form.notes" placeholder="Links, details, anything useful"></textarea></div>
     <template #footer>
-      <button v-if="task?.id" class="btn icon danger trash" :title="'Delete task'" aria-label="Delete task" @click="remove"><Trash2 :size="18" /></button><span class="spacer"></span>
+      <button v-if="task?.id" class="btn icon danger trash" :title="'Delete task'" aria-label="Delete task" @click="remove"><Trash2 :size="18" /></button><button v-if="task?.id && !task.done" class="btn icon ghost" title="Start a focus session" aria-label="Start a focus session" @click="startFocus"><Timer :size="18" /></button><span class="spacer"></span>
       <button class="btn ghost" @click="emit('close')">Cancel</button>
       <button class="btn primary" :disabled="saving || !form.title?.trim()" @click="save">{{ task?.id ? 'Save' : 'Add task' }}</button>
     </template>

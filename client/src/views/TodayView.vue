@@ -14,6 +14,7 @@ import WaterControls from '../components/WaterControls.vue';
 import TaskItem from '../components/TaskItem.vue';
 import TaskEditor from '../components/TaskEditor.vue';
 import ProgressRing from '../components/ProgressRing.vue';
+import { isMobile } from '../lib/mobile.js';
 import CountUp from '../components/CountUp.vue';
 import WaterGlass from '../components/WaterGlass.vue';
 import { confettiFrom } from '../lib/confetti.js';
@@ -126,7 +127,7 @@ const habitOrder = computed(() => [...habitsDue.value, ...(showRest.value ? rest
 
     <div class="grid cols-3 stagger">
       <!-- Top 3 -->
-      <section class="card span-2" style="--i: 0">
+      <section class="card span-2 o-top3" style="--i: 0">
         <div class="card-title">
           <span class="icon-bubble amber"><Star :size="17" /></span> Today's top 3
           <span class="spacer"></span>
@@ -145,7 +146,7 @@ const habitOrder = computed(() => [...habitsDue.value, ...(showRest.value ? rest
       </section>
 
       <!-- Up next -->
-      <section class="card" style="--i: 1">
+      <section class="card o-next" style="--i: 1">
         <div class="card-title"><span class="icon-bubble cyan"><CalendarClock :size="17" /></span> Up next</div>
         <div v-if="upcoming.length" class="timeline">
           <router-link v-for="(e, i) in upcoming" :key="e.id" to="/calendar" class="tl-item" :style="{ '--i': i }" :class="e.kind">
@@ -160,11 +161,11 @@ const habitOrder = computed(() => [...habitsDue.value, ...(showRest.value ? rest
       </section>
 
       <!-- Rings -->
-      <section class="card span-2 rings-card" style="--i: 2">
+      <section class="card span-2 rings-card o-rings" style="--i: 2">
         <div class="rings">
           <router-link v-for="(r, i) in rings" :key="r.key" :to="r.to" class="ring-item" :style="{ '--i': i }">
-            <ProgressRing :value="r.value / r.goal" :size="96" :stroke="10" :gradient="r.grad">
-              <component :is="r.icon" :size="22" :style="{ color: r.grad[1] }" />
+            <ProgressRing :value="r.value / r.goal" :size="isMobile ? 64 : 96" :stroke="isMobile ? 7 : 10" :gradient="r.grad">
+              <component :is="r.icon" :size="isMobile ? 17 : 22" :style="{ color: r.grad[1] }" />
             </ProgressRing>
             <div class="ring-val bold">{{ r.fmt(r.value) }}</div>
             <div class="tiny faint">{{ r.label }}</div>
@@ -173,7 +174,7 @@ const habitOrder = computed(() => [...habitsDue.value, ...(showRest.value ? rest
       </section>
 
       <!-- Water quick add -->
-      <section class="card water-card" style="--i: 3">
+      <section class="card water-card o-water" style="--i: 3">
         <div class="card-title"><span class="icon-bubble water-bubble"><Droplets :size="17" /></span> Hydration</div>
         <div class="row water-row">
           <WaterGlass :ml="water" :goal="app.user?.water_goal_ml" :size="70" />
@@ -185,7 +186,7 @@ const habitOrder = computed(() => [...habitsDue.value, ...(showRest.value ? rest
       </section>
 
       <!-- Habits -->
-      <section class="card span-2" style="--i: 4">
+      <section class="card span-2 o-habits" style="--i: 4">
         <div class="card-title"><span class="icon-bubble mint"><Sparkles :size="17" /></span> Habits <span class="spacer"></span><router-link to="/habits" class="small">All habits</router-link></div>
         <div v-if="data.activeHabits.length" class="habit-pills">
           <button v-for="h in habitOrder" :key="h.id" class="habit-pill" :class="{ on: data.checkSet.has(`${h.id}|${t}`), rest: !isDue(h) }" :style="{ '--c': h.color }" @click="toggleHabit(h, $event)">
@@ -201,7 +202,7 @@ const habitOrder = computed(() => [...habitsDue.value, ...(showRest.value ? rest
       </section>
 
       <!-- Insight -->
-      <section class="card insight-card" style="--i: 5">
+      <section class="card insight-card o-insight" style="--i: 5">
         <div class="card-title"><span class="icon-bubble pink"><Lightbulb :size="17" /></span> Insight</div>
         <Transition name="fade" mode="out-in">
           <div v-if="insight" class="insight">
@@ -214,7 +215,7 @@ const habitOrder = computed(() => [...habitsDue.value, ...(showRest.value ? rest
       </section>
 
       <!-- Due -->
-      <section class="card span-3" style="--i: 6">
+      <section class="card span-3 o-due" style="--i: 6">
         <div class="card-title"><span class="icon-bubble"><ListTodo :size="17" /></span> Due today &amp; overdue <span v-if="habitsDue.length" class="chip tiny">{{ habitsDue.length }} habit{{ habitsDue.length === 1 ? '' : 's' }}</span><span class="spacer"></span><router-link to="/tasks" class="small">All tasks</router-link></div>
         <TransitionGroup v-if="dueToday.length || habitsDue.length" name="list" tag="div" class="col tasks">
           <div v-for="h in habitsDue" :key="'h' + h.id" class="habit-task" :class="{ done: data.checkSet.has(`${h.id}|${t}`) }" :style="{ '--c': h.color }">
@@ -281,7 +282,13 @@ const habitOrder = computed(() => [...habitsDue.value, ...(showRest.value ? rest
 .insight-text { font-weight: 550; font-size: 15.5px; line-height: 1.45; }
 
 @media (max-width: 860px) {
-  .rings { grid-template-columns: repeat(2, 1fr); row-gap: 14px; }
+  /* Phones: what to do today first, then the trackers */
+  .o-top3 { order: 1; } .o-due { order: 2; } .o-rings { order: 3; } .o-water { order: 4; }
+  .o-next { order: 5; } .o-habits { order: 6; } .o-insight { order: 7; }
+  .rings-card { padding: 14px 8px; }
+  .rings { gap: 2px; }
+  .ring-item { padding: 4px 0; }
+  .ring-val { margin-top: 4px; font-size: 14px; }
   .banner { flex-wrap: wrap; }
   .banner .btn { width: 100%; }
 }

@@ -38,7 +38,8 @@ const sections = [
   { label: 'Together', items: [{ to: '/groups', label: 'Groups', icon: Users }] },
 ];
 const allItems = sections.flatMap((s) => s.items);
-const mobileMain = ['/', '/tasks', '/calendar', '/focus'].map((p) => allItems.find((i) => i.to === p));
+// Phones: the pages people open every day. Everything else is under More.
+const mobileMain = ['/', '/tasks', '/calendar', '/habits'].map((p) => allItems.find((i) => i.to === p));
 
 const isActive = (to) => (to === '/' ? route.path === '/' : route.path.startsWith(to));
 
@@ -55,6 +56,12 @@ watch(() => route.path, moveIndicator);
 onMounted(() => setTimeout(moveIndicator, 50));
 
 const moreOpen = ref(false);
+// Drag the More sheet down to close it.
+const sheetDrag = ref(0);
+let dragFrom = null;
+const onSheetStart = (e) => (dragFrom = e.touches[0].clientY);
+const onSheetMove = (e) => { if (dragFrom != null) sheetDrag.value = Math.max(0, e.touches[0].clientY - dragFrom); };
+const onSheetEnd = () => { if (sheetDrag.value > 70) moreOpen.value = false; sheetDrag.value = 0; dragFrom = null; };
 watch(() => route.path, () => (moreOpen.value = false));
 
 const inviteCount = computed(() => data.invites.length);
@@ -139,7 +146,7 @@ const mm = computed(() => {
       <router-link v-for="item in mobileMain.slice(2)" :key="item.to" :to="item.to" class="tab" :class="{ active: isActive(item.to) }">
         <component :is="item.icon" :size="21" /><span>{{ item.label }}</span>
       </router-link>
-      <button class="tab" :class="{ active: moreOpen }" @click="moreOpen = !moreOpen">
+      <button class="tab" :class="{ active: moreOpen || !mobileMain.some((m) => isActive(m.to)) }" @click="moreOpen = !moreOpen">
         <MoreHorizontal :size="21" /><span>More</span>
         <span v-if="inviteCount" class="badge mobile">{{ inviteCount }}</span>
       </button>
@@ -149,11 +156,13 @@ const mm = computed(() => {
       <div v-if="moreOpen" class="sheet-backdrop" @click="moreOpen = false"></div>
     </Transition>
     <Transition name="sheet">
-      <div v-if="moreOpen" class="sheet glass">
+      <div v-if="moreOpen" class="sheet glass" :style="sheetDrag ? { transform: `translateY(${sheetDrag}px)`, transition: 'none' } : null">
+        <div class="sheet-drag" @touchstart.passive="onSheetStart" @touchmove.passive="onSheetMove" @touchend="onSheetEnd" @touchcancel="onSheetEnd">
         <div class="sheet-grab"></div>
         <div class="sheet-head row">
           <XpBar compact class="spacer" />
           <button class="btn icon ghost sm" @click="moreOpen = false"><X :size="18" /></button>
+        </div>
         </div>
         <div class="sheet-grid stagger">
           <router-link v-for="(item, i) in [...allItems.filter((x) => !mobileMain.includes(x)), { to: '/achievements', label: 'Trophies', icon: Trophy }, { to: '/settings', label: 'Settings', icon: Settings }]"

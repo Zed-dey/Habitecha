@@ -1,4 +1,5 @@
 <script setup>
+import { isMobile } from '../lib/mobile.js';
 import { ref, computed } from 'vue';
 import { Plus, Flame, Trophy, MoreHorizontal, Archive, Trash2, Pencil, ShieldCheck } from 'lucide-vue-next';
 import { useApp } from '../stores/app.js';
@@ -14,7 +15,8 @@ import ProgressRing from '../components/ProgressRing.vue';
 const app = useApp();
 const data = useData();
 const t = today();
-const days = computed(() => range(addDays(t, -13), t));
+// Phones show one week with bigger dots to tap; wider screens show two weeks.
+const days = computed(() => range(addDays(t, isMobile.value ? -6 : -13), t));
 const heatDays = computed(() => range(addDays(t, -83), t));
 
 const EMOJIS = ['✨', '🧘', '📚', '🏃', '💧', '🥗', '🎸', '✍️', '🧠', '🛏️', '📵', '🌿', '🧹', '💊', '🙏', '🎨', '🚴', '☀️', '🦷', '💪'];
@@ -177,7 +179,7 @@ const heatLevel = (d) => {
             </Transition>
           </div>
         </div>
-        <div class="days">
+        <div class="days" :style="{ '--n': days.length }">
           <button v-for="d in days" :key="d" class="day" :class="{ on: data.checkSet.has(`${h.id}|${d}`), today: d === t }" @click="toggle(h, d, $event)">
             <span class="dl">{{ dayLetter(d) }}</span>
             <span class="dot"></span>
@@ -254,13 +256,14 @@ const heatLevel = (d) => {
 .streak.hot { color: var(--amber); }
 .streak.hot .flame { animation: flicker 1.2s ease-in-out infinite; transform-origin: bottom center; }
 @keyframes flicker { 0%, 100% { transform: scale(1) rotate(-3deg); } 25% { transform: scale(1.15, 1.05) rotate(2deg); } 50% { transform: scale(0.95, 1.12) rotate(-2deg); } 75% { transform: scale(1.1) rotate(3deg); } }
-.days { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; margin-top: 16px; }
+.days { display: grid; grid-template-columns: repeat(var(--n, 14), 1fr); gap: 4px; margin-top: 16px; }
 .day { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; cursor: pointer; padding: 2px 0; }
 .dl { font-size: 10px; font-weight: 650; color: var(--text-3); }
 .day.today .dl { color: var(--c); font-weight: 650; }
 .dot { width: 100%; max-width: 24px; aspect-ratio: 1; border-radius: 8px; background: var(--surface-2); transition: all 0.35s var(--ease-spring); }
 .day:hover .dot { transform: scale(1.15); background: color-mix(in srgb, var(--c) 25%, var(--surface-2)); }
 .day.on .dot { background: var(--c); box-shadow: 0 3px 8px color-mix(in srgb, var(--c) 40%, transparent); }
+@media (max-width: 860px) { .dot { max-width: 36px; border-radius: 11px; } .day { padding: 4px 0; } }
 .day.today .dot { outline: 2px solid color-mix(in srgb, var(--c) 40%, transparent); outline-offset: 2px; }
 .menu-wrap { position: relative; }
 .menu { position: absolute; right: 0; top: 38px; z-index: 10; padding: 6px; min-width: 150px; box-shadow: var(--shadow-lg); transform-origin: top right; }

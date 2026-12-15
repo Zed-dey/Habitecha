@@ -44,4 +44,6 @@ function click(e) {
   0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1); }
   100% { opacity: 0; transform: rotate(var(--a)) translateY(-20px) scale(0.3); }
 }
+/* A bigger invisible tap area than the circle itself */
+.cb::before { content: ''; position: absolute; inset: -10px; }
 </style>

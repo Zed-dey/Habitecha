@@ -6,12 +6,13 @@ const expanded = reactive(new Set());
 <script setup>
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { CalendarDays, Hourglass, Star, Flame, Timer, Pencil, Trash2, Clock, ListChecks, ChevronDown } from 'lucide-vue-next';
+import { CalendarDays, Hourglass, Star, Flame, Timer, Pencil, Trash2, Clock, ListChecks, ChevronDown, Check } from 'lucide-vue-next';
 import CheckBox from './CheckBox.vue';
 import { useData } from '../stores/data.js';
 import { useApp } from '../stores/app.js';
 import { relDay, today, fmtDuration } from '../lib/date.js';
 import { confettiFrom } from '../lib/confetti.js';
+import { isTouch, buzz } from '../lib/mobile.js';
 
 const props = defineProps({ task: Object, draggable: Boolean, compact: Boolean });
 const emit = defineEmits(['edit']);
@@ -73,6 +74,46 @@ async function remove() {
     app.error(e);
   }
 }
+// ---------- Phones: swipe right to complete, left to delete ----------
+const dx = ref(0);
+const swiping = ref(false);
+let start = null;
+let axis = null; // 'x' once the finger clearly moves sideways, 'y' for scrolling
+const THRESHOLD = 90;
+function onTouchStart(e) {
+  const p = e.touches[0];
+  start = { x: p.clientX, y: p.clientY };
+  axis = null;
+}
+function onTouchMove(e) {
+  if (!start) return;
+  const p = e.touches[0];
+  const mx = p.clientX - start.x;
+  const my = p.clientY - start.y;
+  if (!axis) {
+    if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+    axis = Math.abs(mx) > Math.abs(my) * 1.3 ? 'x' : 'y';
+  }
+  if (axis !== 'x') return;
+  if (e.cancelable) e.preventDefault();
+  swiping.value = true;
+  const before = Math.abs(dx.value) >= THRESHOLD;
+  dx.value = mx;
+  if (!before && Math.abs(mx) >= THRESHOLD) buzz();
+}
+function onTouchEnd() {
+  const d = dx.value;
+  start = null;
+  axis = null;
+  if (!swiping.value) return;
+  dx.value = 0;
+  setTimeout(() => (swiping.value = false), 50); // swallow the click that follows
+  if (d >= THRESHOLD) toggle();
+  else if (d <= -THRESHOLD) remove();
+}
+const swipeStyle = computed(() => (dx.value ? { transform: `translateX(${dx.value}px)`, transition: 'none' } : null));
+const onBodyClick = () => { if (!swiping.value) emit('edit', props.task); };
+
 function focus() {
   router.push({ path: '/focus', query: { task: props.task.id } });
 }
@@ -83,9 +124,15 @@ function onDragStart(e) {
 </script>
 
 <template>
-  <div ref="el" class="task" :class="{ done: task.done, compact, top3: isTop3 && !task.done }" :draggable="draggable && !task.done" @dragstart="onDragStart" @dblclick="emit('edit', task)">
+  <div class="swipe" :class="{ right: dx > 0, left: dx < 0, armed: Math.abs(dx) >= 90 }">
+  <div v-if="isTouch && dx" class="swipe-bg" aria-hidden="true">
+    <span class="sb-done"><Check :size="20" />{{ task.done ? 'Not done' : 'Done' }}</span>
+    <span class="sb-del">Delete<Trash2 :size="18" /></span>
+  </div>
+  <div ref="el" class="task" :class="{ done: task.done, compact, top3: isTop3 && !task.done, touch: isTouch }" :style="swipeStyle" :draggable="draggable && !task.done && !isTouch" @dragstart="onDragStart" @dblclick="emit('edit', task)"
+    @touchstart.passive="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchEnd">
     <CheckBox :checked="task.done" :color="'var(--accent)'" @toggle="toggle" />
-    <div class="body" @click="emit('edit', task)">
+    <div class="body" @click="onBodyClick">
       <div class="title">
         <Star v-if="isTop3" :size="14" class="star" fill="currentColor" />
         <span class="t">{{ task.title }}</span>
@@ -109,6 +156,7 @@ function onDragStart(e) {
         <span class="ci-t">{{ it.title }}</span>
       </button>
     </div>
+  </div>
   </div>
 </template>
 
@@ -161,5 +209,13 @@ function onDragStart(e) {
 .box.on svg { opacity: 1; }
 .ci.done .ci-t { color: var(--text-3); text-decoration: line-through; }
 .ci-t { font-size: 14px; }
-@media (hover: none) { .actions { opacity: 1; transform: none; } .actions .btn:not(:first-child) { display: none; } }
+.swipe { position: relative; border-radius: 14px; }
+.swipe-bg { position: absolute; inset: 0; border-radius: 14px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; font-weight: 650; font-size: 14px; color: #fff; background: var(--text-3); transition: background-color 0.2s; }
+.swipe-bg span { display: inline-flex; align-items: center; gap: 8px; }
+.swipe.right .sb-del, .swipe.left .sb-done { visibility: hidden; }
+.swipe.right.armed .swipe-bg { background: var(--mint); }
+.swipe.left.armed .swipe-bg { background: var(--red); }
+.task.touch { touch-action: pan-y; }
+/* Phones: the whole row opens the task (delete and focus are in there too); swipe for quick actions */
+.task.touch .actions { display: none; }
 </style>

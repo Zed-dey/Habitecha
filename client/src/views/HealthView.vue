@@ -198,8 +198,10 @@ const recent = computed(() => data.workouts.slice(0, 10));
               <div class="bold">{{ w.type }}</div>
               <div class="tiny faint">{{ relDay(w.day) }}<template v-if="w.notes"> · {{ w.notes }}</template></div>
             </div>
-            <span class="chip">{{ fmtDuration(w.duration_min) }}</span>
-            <span v-if="w.distance_km" class="chip cyan"><Route :size="12" />{{ w.distance_km }} km</span>
+            <div class="w-chips">
+              <span class="chip">{{ fmtDuration(w.duration_min) }}</span>
+              <span v-if="w.distance_km" class="chip cyan"><Route :size="12" />{{ w.distance_km }} km</span>
+            </div>
             <button class="btn icon sm ghost" @click="data.remove('workouts', w.id).catch(app.error)"><Trash2 :size="14" /></button>
           </div>
         </TransitionGroup>
@@ -261,7 +263,9 @@ const recent = computed(() => data.workouts.slice(0, 10));
 .workouts { position: relative; display: flex; flex-direction: column; gap: 8px; }
 .workout { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); flex-wrap: wrap; }
 .w-emoji { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-size: 20px; background: var(--surface); border: 1px solid var(--border); }
-.w-body { flex: 1; min-width: 120px; }
+.w-body { flex: 1; min-width: 0; }
+.w-chips { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.workout { flex-wrap: nowrap !important; }
 .type-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .type { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--surface); cursor: pointer; font-weight: 650; font-size: 12.5px; transition: all 0.3s var(--ease-spring); }
 .type span { font-size: 22px; height: 28px; display: grid; place-items: center; }
