@@ -10,6 +10,7 @@ import Toasts from './components/Toasts.vue';
 import QuickAdd from './components/QuickAdd.vue';
 import LevelUp from './components/LevelUp.vue';
 import ScopeDialog from './components/ScopeDialog.vue';
+import YesterdayCheck from './components/YesterdayCheck.vue';
 import { weekStart } from './lib/date.js';
 
 const app = useApp();
@@ -90,6 +91,7 @@ onUnmounted(() => {
 
   <QuickAdd v-if="app.authed" />
   <LevelUp />
+  <YesterdayCheck v-if="app.authed && !bare" />
   <ScopeDialog />
   <Toasts />
 </template>

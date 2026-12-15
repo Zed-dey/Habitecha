@@ -29,6 +29,24 @@ export default async function coreRoutes(app) {
     },
   });
 
+  // "Forgot to tick it": complete a task on the day it was due, from the next-day check-in.
+  // It counts as done that day, so the missed-task penalty is lifted.
+  app.post('/api/tasks/:id/done-on', { preHandler: app.auth }, async (req) => {
+    const day = req.body?.day;
+    const t = today(req);
+    if (!ISO_DAY.test(day || '')) throw httpError(400, 'day is required');
+    if (day >= t || day < addDays(t, -2)) throw httpError(400, 'Only tasks from the last two days can be ticked off late');
+    const task = await one('SELECT id, due_date FROM tasks WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
+    if (!task) throw httpError(404, 'Not found');
+    if (task.due_date !== day) throw httpError(400, 'That task was not due on that day');
+    // Midday on that day in the user's time zone (safe from time-zone edge cases)
+    const doneAt = new Date(Date.parse(`${day}T12:00:00Z`) + tzOffset(req) * 60000).toISOString();
+    const row = await one('UPDATE tasks SET done = true, done_at = $3 WHERE id = $1 AND user_id = $2 RETURNING *', [task.id, req.user.id, doneAt]);
+    await q(`DELETE FROM xp_misses WHERE user_id = $1 AND kind = 'task' AND ref_id = $2`, [req.user.id, task.id]);
+    changed(req.user.id, 'tasks', { origin: origin(req) });
+    return row;
+  });
+
   // Goals come with their current value, worked out from what the goal measures.
   app.get('/api/goals', { preHandler: app.auth }, async (req) =>
     many(

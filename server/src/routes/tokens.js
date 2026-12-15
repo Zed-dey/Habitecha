@@ -66,12 +66,19 @@ export default async function tokenRoutes(app) {
         problems.push([d.error, st.error].filter(Boolean).join('; '));
         continue;
       }
-      await q(
+      // A higher count the user typed in for that day stays; otherwise the phone's count wins.
+      const row = await one(
         `INSERT INTO steps (user_id, day, steps, source) VALUES ($1, $2, $3, 'ios')
-         ON CONFLICT (user_id, day) DO UPDATE SET steps = EXCLUDED.steps, source = 'ios', updated_at = now()`,
+         ON CONFLICT (user_id, day) DO UPDATE SET
+           steps  = CASE WHEN steps.source = 'manual' AND steps.steps > EXCLUDED.steps THEN steps.steps ELSE EXCLUDED.steps END,
+           source = CASE WHEN steps.source = 'manual' AND steps.steps > EXCLUDED.steps THEN 'manual' ELSE 'ios' END,
+           updated_at = now()
+         RETURNING steps, source`,
         [t.user_id, d.day, st.steps],
       );
-      saved.push({ date: d.day, steps: st.steps });
+      saved.push(row.source === 'manual'
+        ? { date: d.day, steps: row.steps, phone_steps: st.steps, kept: 'your higher manual entry' }
+        : { date: d.day, steps: st.steps });
     }
     if (saved.length) changed(t.user_id, 'steps');
     const result = saved.length
