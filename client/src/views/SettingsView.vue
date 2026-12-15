@@ -1,4 +1,5 @@
 <script setup>
+import { shortcutName, setShortcutName } from '../lib/stepSync.js';
 import { ref, onMounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { User, Target, Palette, Smartphone, Plug, Database, LogOut, Copy, Trash2, RefreshCw, Check, KeyRound, Wand2, Sun, Moon } from 'lucide-vue-next';
@@ -266,7 +267,13 @@ const fmtSync = (meta) => (meta?.last_sync ? `Last synced ${relDay(localDate(new
           <div class="sg-num">5</div>
           <div class="sg-body">
             <div class="bold">Run it automatically</div>
-            <p class="small muted">In Shortcuts, open the <b>Automation</b> tab → <b>+</b> → <b>Time of Day</b>. Pick a time, <b>Daily</b>, choose <b>Run Immediately</b> (and turn off <b>Notify When Run</b>), then <b>Next</b> → pick <b>Habitecha steps</b>. Make 3–4 of these, e.g. 9am, 1pm, 6pm and 10pm: each run replaces today's number with the latest total, and iPhone can't read Health while it's locked, so a few runs make sure one gets through.</p>
+            <p class="small muted"><b>Best:</b> run it whenever you open an app you use a lot. In Shortcuts, open the <b>Automation</b> tab → <b>+</b> → <b>App</b> → choose e.g. WhatsApp or Instagram, tick <b>Is Opened</b>, choose <b>Run Immediately</b> and turn off <b>Notify When Run</b> → <b>Next</b> → pick <b>Habitecha steps</b>. Your phone is unlocked whenever you open an app, so the sync always gets through.</p>
+            <p class="small muted">Also handy: a few <b>Time of Day</b> automations (e.g. 1pm and 10pm, Daily, Run Immediately). Each run replaces today's number with the latest total, and a higher number you typed in yourself is kept.</p>
+            <p class="small muted">Habitecha itself can't start the Shortcut when it opens (iPhones don't allow that for Home Screen web apps), but on an iPhone there's a <b>Sync steps</b> button on Today and Health that runs it in one tap.</p>
+            <div class="field" style="margin-top: 8px; max-width: 320px">
+              <label>Shortcut name (for the Sync steps button)</label>
+              <input class="input" :value="shortcutName" @change="(e) => setShortcutName(e.target.value)" placeholder="Habitecha steps" />
+            </div>
           </div>
         </div>
 

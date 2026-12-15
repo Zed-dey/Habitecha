@@ -15,6 +15,7 @@ import TaskItem from '../components/TaskItem.vue';
 import TaskEditor from '../components/TaskEditor.vue';
 import ProgressRing from '../components/ProgressRing.vue';
 import { isMobile } from '../lib/mobile.js';
+import SyncStepsButton from '../components/SyncStepsButton.vue';
 import CountUp from '../components/CountUp.vue';
 import WaterGlass from '../components/WaterGlass.vue';
 import { confettiFrom } from '../lib/confetti.js';
@@ -171,6 +172,7 @@ const habitOrder = computed(() => [...habitsDue.value, ...(showRest.value ? rest
             <div class="tiny faint">{{ r.label }}</div>
           </router-link>
         </div>
+        <div class="rings-sync"><SyncStepsButton small /></div>
       </section>
 
       <!-- Water quick add -->
@@ -254,6 +256,8 @@ const habitOrder = computed(() => [...habitsDue.value, ...(showRest.value ? rest
 .tl-item.workout .tl-dot { border-color: var(--mint); }
 
 .rings-card { padding: 22px 16px; }
+.rings-sync { display: flex; justify-content: center; margin-top: 6px; }
+.rings-sync:empty { display: none; }
 .rings { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .ring-item { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--text); padding: 6px; border-radius: 16px; transition: transform 0.35s var(--ease-spring), background 0.2s; }
 .ring-item:hover { transform: translateY(-4px); background: var(--surface-2); }

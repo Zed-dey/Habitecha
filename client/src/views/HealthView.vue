@@ -14,6 +14,7 @@ import WaterGlass from '../components/WaterGlass.vue';
 import Modal from '../components/Modal.vue';
 import WaterControls from '../components/WaterControls.vue';
 import WeightCard from '../components/WeightCard.vue';
+import SyncStepsButton from '../components/SyncStepsButton.vue';
 
 const app = useApp();
 const data = useData();
@@ -156,7 +157,8 @@ const recent = computed(() => data.workouts.slice(0, 10));
               </div>
               <button v-else key="b" class="btn sm" @click="startEditSteps"><Pencil :size="14" /> Enter steps</button>
             </Transition>
-            <router-link to="/settings#steps" class="tiny"><Smartphone :size="12" style="vertical-align: -2px" /> Sync from iPhone</router-link>
+            <SyncStepsButton />
+            <router-link v-if="!data.tokens.length" to="/settings#steps" class="tiny"><Smartphone :size="12" style="vertical-align: -2px" /> Sync from iPhone</router-link>
           </div>
         </div>
         <BarChart :data="stepBars" :goal="stepGoal" :height="130" color="var(--mint)" goal-color="var(--text-3)" />
